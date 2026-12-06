@@ -494,7 +494,9 @@ export default function PipelineKanban({
                     <span
                       className={`text-[11px] font-bold px-2 py-0.5 rounded-full border shadow-2xs ${style.countBadge}`}
                     >
-                      {columna.leads?.length || 0}
+                      {columna.limitado
+                        ? `${columna.leads?.length || 0} / ${columna.total_etapa ?? columna.leads?.length ?? 0}`
+                        : columna.leads?.length || 0}
                     </span>
                   </div>
 
@@ -644,6 +646,29 @@ export default function PipelineKanban({
                         );
                       })
                     )}
+
+                    {(columna.id_etapa === 5 || columna.id_etapa === 6) &&
+                      (columna.limitado ||
+                        (columna.total_etapa ?? 0) > 20 ||
+                        (columna.leads?.length || 0) > 0) && (
+                        <div className="pt-2 border-t border-slate-200/80 text-center">
+                          <Link
+                            href={columna.id_etapa === 5 ? '/alumnos' : '/leads/perdidos'}
+                            className="inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-blue-700 hover:text-blue-900 hover:underline py-1.5 px-2 rounded-lg hover:bg-white/70 transition"
+                          >
+                            <span>
+                              {columna.limitado || (columna.total_etapa ?? 0) > 20
+                                ? columna.id_etapa === 5
+                                  ? 'Mostrando los 20 más recientes — Ver todos en Alumnos Convertidos'
+                                  : 'Mostrando los 20 más recientes — Ver todos en Leads Perdidos'
+                                : columna.id_etapa === 5
+                                ? 'Ver todos en Alumnos Convertidos'
+                                : 'Ver todos en Leads Perdidos'}
+                            </span>
+                            <ExternalLink size={11} className="shrink-0" />
+                          </Link>
+                        </div>
+                      )}
                   </div>
                 </div>
               );

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -35,18 +36,20 @@ class PasswordResetController extends Controller
             'correo.email' => 'Ingrese una dirección de correo válida.',
         ]);
 
-        $usuario = Usuario::where('correo', $request->input('correo'))->first();
+        $correo = $request->input('correo');
+        $usuario = Usuario::where('correo', $correo)->first();
+        $mensajeGenerico = 'Si el correo esta registrado en el sistema, recibiras un enlace de recuperacion en unos minutos.';
 
         if (!$usuario) {
-            return redirect()->back()->withErrors([
-                'correo' => 'No encontramos ninguna cuenta registrada con este correo electrónico.',
-            ]);
+            Log::info("[PASSWORD-RESET] Solicitud para correo no registrado: {$correo}");
+
+            return redirect()->back()->with('success', $mensajeGenerico);
         }
 
         if (!$usuario->activo) {
-            return redirect()->back()->withErrors([
-                'correo' => 'Esta cuenta se encuentra desactivada. Contacte al Administrador.',
-            ]);
+            Log::info("[PASSWORD-RESET] Solicitud para cuenta desactivada: {$correo}");
+
+            return redirect()->back()->with('success', $mensajeGenerico);
         }
 
         try {
@@ -64,12 +67,12 @@ class PasswordResetController extends Controller
 
             Mail::to($usuario->correo)->send(new PasswordResetMail($usuario, $resetUrl));
 
-            return redirect()->back()->with('success', '¡Enlace enviado! Hemos enviado las instrucciones de recuperación a tu correo electrónico.');
+            return redirect()->back()->with('success', $mensajeGenerico);
         } catch (\Throwable $e) {
             Log::error("[PASSWORD-RESET] Error enviando correo a {$usuario->correo}: " . $e->getMessage());
 
             return redirect()->back()->withErrors([
-                'correo' => 'No se pudo enviar el correo: ' . $e->getMessage(),
+                'correo' => 'No se pudo procesar la solicitud en este momento. Por favor intente nuevamente mas tarde.',
             ]);
         }
     }
@@ -106,10 +109,10 @@ class PasswordResetController extends Controller
         }
 
         $request->validate([
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()],
         ], [
             'password.required' => 'La nueva contraseña es obligatoria.',
-            'password.min' => 'La contraseña debe tener al menos 6 caracteres.',
+            'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
             'password.confirmed' => 'La confirmación de la contraseña no coincide.',
         ]);
 

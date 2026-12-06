@@ -835,6 +835,121 @@ if ($action === 'clear_cache') {
 }
 
 // =========================================================================
+// ACCION: API_TEST (Diagnostico de conexion hacia la API de Grupo 06 y Render)
+// =========================================================================
+if ($action === 'api_test') {
+    out("=========================================================================");
+    out("   DIAGNOSTICO DE CONEXION EXTERNA E INTERNA HACIA APIs");
+    out("=========================================================================\n");
+
+    $dns = gethostbyname('www.tecnoweb.org.bo');
+    $localIp = $_SERVER['SERVER_ADDR'] ?? gethostbyname(gethostname());
+    out("Informacion de Red Local:");
+    out("  DNS www.tecnoweb.org.bo: {$dns}");
+    out("  IP Servidor Local: {$localIp}");
+    out("  Hostname: " . gethostname());
+    out("\n-------------------------------------------------------------------------");
+
+    $tests = [
+        [
+            'nombre' => '1. Grupo 06 Tecnoweb (HTTPS directo)',
+            'url' => 'https://www.tecnoweb.org.bo/inf513/grupo06sc/proyecto2/api/v1/catalogo',
+            'headers' => [],
+            'resolve' => [],
+            'insecure' => true,
+        ],
+        [
+            'nombre' => '2. Grupo 06 Tecnoweb (HTTP puerto 80)',
+            'url' => 'http://www.tecnoweb.org.bo/inf513/grupo06sc/proyecto2/api/v1/catalogo',
+            'headers' => [],
+            'resolve' => [],
+            'insecure' => false,
+        ],
+        [
+            'nombre' => '3. Grupo 06 Tecnoweb (Loopback 127.0.0.1 HTTP)',
+            'url' => 'http://127.0.0.1/inf513/grupo06sc/proyecto2/api/v1/catalogo',
+            'headers' => ['Host: www.tecnoweb.org.bo'],
+            'resolve' => [],
+            'insecure' => false,
+        ],
+        [
+            'nombre' => '4. Grupo 06 Tecnoweb (Loopback 127.0.0.1 HTTPS)',
+            'url' => 'https://127.0.0.1/inf513/grupo06sc/proyecto2/api/v1/catalogo',
+            'headers' => ['Host: www.tecnoweb.org.bo'],
+            'resolve' => [],
+            'insecure' => true,
+        ],
+        [
+            'nombre' => '5. Grupo 06 Tecnoweb (CURLOPT_RESOLVE a 127.0.0.1)',
+            'url' => 'https://www.tecnoweb.org.bo/inf513/grupo06sc/proyecto2/api/v1/catalogo',
+            'headers' => [],
+            'resolve' => ['www.tecnoweb.org.bo:443:127.0.0.1', 'www.tecnoweb.org.bo:80:127.0.0.1'],
+            'insecure' => true,
+        ],
+    ];
+
+    foreach ($tests as $t) {
+        out("\nProbando {$t['nombre']}...");
+        out("URL: {$t['url']}");
+
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $t['url']);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 4);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 6);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+
+        if ($t['insecure']) {
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+        }
+
+        if (!empty($t['headers'])) {
+            curl_setopt($ch, CURLOPT_HTTPHEADER, $t['headers']);
+        }
+
+        if (!empty($t['resolve']) && defined('CURLOPT_RESOLVE')) {
+            curl_setopt($ch, CURLOPT_RESOLVE, $t['resolve']);
+        }
+
+        $start = microtime(true);
+        $res = curl_exec($ch);
+        $duration = round((microtime(true) - $start) * 1000, 1);
+        $errNo = curl_errno($ch);
+        $err = curl_error($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($errNo === 0) {
+            $len = strlen($res);
+            $json = json_decode($res, true);
+            $progs = count($json['programas'] ?? []);
+            out("  -> EXITO: HTTP {$code} en {$duration}ms ({$len} bytes, {$progs} programas detectados)");
+        } else {
+            out("  -> FALLO: cURL error {$errNo} en {$duration}ms: {$err}");
+        }
+    }
+
+    out("\n-------------------------------------------------------------------------");
+    out("Acceso al Filesystem de grupo06sc:");
+    $dirs = [
+        '/home/grupo06sc',
+        '/home/grupo06sc/proyecto2',
+        '/home/grupo06sc/apps/proyecto2',
+    ];
+    foreach ($dirs as $d) {
+        $exists = file_exists($d);
+        $readable = is_readable($d);
+        out("  {$d}: " . ($exists ? ($readable ? "EXISTE Y LEGIBLE" : "EXISTE PERO SIN LECTURA (permiso denegado)") : "NO EXISTE"));
+    }
+
+    out("\n=========================================================================");
+    out("FIN DEL DIAGNOSTICO");
+    out("=========================================================================");
+    exit;
+}
+
+// =========================================================================
 // ACCION: DEPLOY (Migraciones, Seeders, Caches)
 // =========================================================================
 out("\n4. ENLACE DE ARCHIVOS PUBLICOS (storage:link)...");

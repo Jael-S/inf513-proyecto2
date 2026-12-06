@@ -138,6 +138,15 @@ class PaymentService
         $authCode = 'AUTH-' . strtoupper(substr(md5($referencia . $monto), 0, 8));
         $montoFormateado = number_format($monto, 2, '.', ',');
 
+        $referenciaEsc = htmlspecialchars($referencia, ENT_QUOTES, 'UTF-8');
+        $fechaHoraEsc = htmlspecialchars($fechaHora, ENT_QUOTES, 'UTF-8');
+        $pasarelaNombreEsc = htmlspecialchars($pasarelaNombre, ENT_QUOTES, 'UTF-8');
+        $tipoTituloEsc = htmlspecialchars($tipoTitulo, ENT_QUOTES, 'UTF-8');
+        $infoLabelEsc = htmlspecialchars($infoLabel, ENT_QUOTES, 'UTF-8');
+        $infoValEsc = htmlspecialchars($infoVal, ENT_QUOTES, 'UTF-8');
+        $authCodeEsc = htmlspecialchars($authCode, ENT_QUOTES, 'UTF-8');
+        $montoFormateadoEsc = htmlspecialchars($montoFormateado, ENT_QUOTES, 'UTF-8');
+
         $svg = <<<SVG
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" width="600" height="750" style="background:#ffffff; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
   <defs>
@@ -156,32 +165,32 @@ class PaymentService
   
   <text x="50" y="58" font-size="11" font-weight="700" fill="#38bdf8" letter-spacing="2">U.A.G.R.M. · FACULTAD DE CS. DE LA COMPUTACIÓN</text>
   <text x="50" y="84" font-size="18" font-weight="900" fill="#ffffff" letter-spacing="1">UNEXO CRM · PASARELA DIGITAL</text>
-  <text x="50" y="112" font-size="13" font-weight="600" fill="#94a3b8">{$tipoTitulo}</text>
+  <text x="50" y="112" font-size="13" font-weight="600" fill="#94a3b8">{$tipoTituloEsc}</text>
 
   <rect x="360" y="52" width="190" height="42" rx="10" fill="#0284c7" stroke="#38bdf8" stroke-width="1.5"/>
   <text x="455" y="77" font-size="11" font-weight="800" fill="#ffffff" text-anchor="middle">TRANSACCIÓN EN LÍNEA</text>
 
   <rect x="50" y="165" width="500" height="100" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
   <text x="75" y="195" font-size="11" font-weight="700" fill="#64748b" letter-spacing="1.5">IMPORTE CANCELADO</text>
-  <text x="75" y="242" font-size="34" font-weight="900" fill="#002855">Bs. {$montoFormateado}</text>
+  <text x="75" y="242" font-size="34" font-weight="900" fill="#002855">Bs. {$montoFormateadoEsc}</text>
   <text x="390" y="215" font-size="11" font-weight="600" fill="#059669">ESTADO BANCARIO</text>
   <rect x="390" y="224" width="135" height="26" rx="6" fill="#ecfdf5" stroke="#10b981" stroke-width="1"/>
   <text x="457" y="241" font-size="11" font-weight="800" fill="#059669" text-anchor="middle">CONFIRMADO</text>
 
   <g transform="translate(50, 290)">
     <text x="0" y="16" font-size="11" font-weight="700" fill="#64748b">CÓDIGO DE OPERACIÓN</text>
-    <text x="0" y="36" font-size="14" font-weight="800" fill="#0f172a" font-family="monospace">{$referencia}</text>
+    <text x="0" y="36" font-size="14" font-weight="800" fill="#0f172a" font-family="monospace">{$referenciaEsc}</text>
 
     <text x="270" y="16" font-size="11" font-weight="700" fill="#64748b">FECHA Y HORA (BOLIVIA)</text>
-    <text x="270" y="36" font-size="13" font-weight="600" fill="#0f172a">{$fechaHora}</text>
+    <text x="270" y="36" font-size="13" font-weight="600" fill="#0f172a">{$fechaHoraEsc}</text>
 
     <line x1="0" y1="55" x2="500" y2="55" stroke="#f1f5f9" stroke-width="1.5"/>
 
     <text x="0" y="80" font-size="11" font-weight="700" fill="#64748b">PASARELA / CANAL</text>
-    <text x="0" y="100" font-size="13" font-weight="700" fill="#0284c7">{$pasarelaNombre}</text>
+    <text x="0" y="100" font-size="13" font-weight="700" fill="#0284c7">{$pasarelaNombreEsc}</text>
 
-    <text x="270" y="80" font-size="11" font-weight="700" fill="#64748b">{$infoLabel}</text>
-    <text x="270" y="100" font-size="13" font-weight="700" fill="#0f172a">{$infoVal}</text>
+    <text x="270" y="80" font-size="11" font-weight="700" fill="#64748b">{$infoLabelEsc}</text>
+    <text x="270" y="100" font-size="13" font-weight="700" fill="#0f172a">{$infoValEsc}</text>
 
     <line x1="0" y1="120" x2="500" y2="120" stroke="#f1f5f9" stroke-width="1.5"/>
 
@@ -199,7 +208,7 @@ class PaymentService
     <line x1="0" y1="255" x2="500" y2="255" stroke="#f1f5f9" stroke-width="1.5"/>
 
     <text x="0" y="280" font-size="11" font-weight="700" fill="#64748b">CÓDIGO DE AUTORIZACIÓN</text>
-    <text x="0" y="302" font-size="14" font-weight="900" fill="#059669" font-family="monospace">{$authCode}</text>
+    <text x="0" y="302" font-size="14" font-weight="900" fill="#059669" font-family="monospace">{$authCodeEsc}</text>
   </g>
 
   <rect x="50" y="625" width="500" height="70" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
@@ -218,38 +227,13 @@ SVG;
     }
 
     /**
-     * Sincroniza un archivo guardado hacia los directorios publicos espejo en Tecnoweb
+     * No-op intencional: los comprobantes permanecen unicamente en el disco privado
+     * storage/app/public para evitar exposicion directa por Apache sin pasar por
+     * la autenticacion y autorizacion de Laravel.
      */
     protected function sincronizarArchivoPublico(string $subpath): void
     {
-        try {
-            $source = storage_path('app/public/' . ltrim($subpath, '/'));
-            if (!file_exists($source)) {
-                return;
-            }
-
-            // 1. Espejo en public/storage de la aplicacion
-            $dest1 = public_path('storage/' . ltrim($subpath, '/'));
-            $dir1 = dirname($dest1);
-            if (!file_exists($dir1)) {
-                @mkdir($dir1, 0777, true);
-            }
-            @copy($source, $dest1);
-            @chmod($dest1, 0666);
-
-            // 2. Espejo en ~/proyecto2/storage si existe fisicamente
-            $dest2 = base_path('../../proyecto2/storage/' . ltrim($subpath, '/'));
-            $dir2 = dirname($dest2);
-            if (file_exists(base_path('../../proyecto2'))) {
-                if (!file_exists($dir2)) {
-                    @mkdir($dir2, 0777, true);
-                }
-                @copy($source, $dest2);
-                @chmod($dest2, 0666);
-            }
-        } catch (\Throwable $e) {
-            // Silencioso: no interrumpe el flujo si no hay permisos
-        }
+        // Intencionalmente vacio por seguridad.
     }
 
     /**

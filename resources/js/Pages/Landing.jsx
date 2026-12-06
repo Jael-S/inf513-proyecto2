@@ -31,7 +31,7 @@ import {
   Globe
 } from 'lucide-react';
 
-export default function Landing({ programas = [], modulos = [], descuentos = [], profesiones = [] }) {
+export default function Landing({ programas = [], modulos = [], catalogo_info = {}, descuentos = [], profesiones = [] }) {
   const { auth, flash, errors } = usePage().props;
 
   // Estado del tipo de oferta: PROGRAMA o MODULO
@@ -693,9 +693,20 @@ export default function Landing({ programas = [], modulos = [], descuentos = [],
         <div className="max-w-[1400px] mx-auto px-4 sm:px-8 lg:px-12 space-y-12">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-6 border-b border-white/10">
             <div className="space-y-2">
-              <span className="text-xs font-mono font-bold tracking-[0.25em] uppercase text-cyan-400">
-                CAPACITACIÓN & ESPECIALIZACIÓN FICCT
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono font-bold tracking-[0.25em] uppercase text-cyan-400">
+                  CAPACITACIÓN & ESPECIALIZACIÓN FICCT
+                </span>
+                {catalogo_info?.conexion_exitosa ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    Conectada Grupo 06
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/20 text-red-300 border border-red-500/30">
+                    Error
+                  </span>
+                )}
+              </div>
               <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">
                 OFERTA FORMATIVA UNEXO
               </h2>
@@ -741,8 +752,15 @@ export default function Landing({ programas = [], modulos = [], descuentos = [],
                     alt={item.nombre}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 brightness-85"
                   />
-                  <div className="absolute top-3 left-3 bg-[#000d1e]/90 backdrop-blur-md px-2.5 py-1 rounded text-[10px] font-mono font-bold text-cyan-400 border border-cyan-800">
-                    {item.badge || 'FICCT'}
+                  <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                    <div className="bg-[#000d1e]/90 backdrop-blur-md px-2.5 py-1 rounded text-[10px] font-mono font-bold text-cyan-400 border border-cyan-800">
+                      {item.badge || 'FICCT'}
+                    </div>
+                    {item.es_mock && (
+                      <div className="bg-red-950/90 backdrop-blur-md px-1.5 py-0.5 rounded text-[9px] font-mono font-bold text-red-300 border border-red-700">
+                        Mock
+                      </div>
+                    )}
                   </div>
                   <div className="absolute bottom-3 right-3 bg-[#000d1e]/90 backdrop-blur-md px-2.5 py-1 rounded text-[11px] font-mono text-white">
                     {item.duracion || '40 Horas'}

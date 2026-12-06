@@ -9,6 +9,7 @@ use App\Models\Usuario;
 use App\Services\PipelineService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -55,6 +56,8 @@ class PipelineController extends Controller
     {
         $lead = Lead::findOrFail($id);
         $user = $request->user();
+
+        Gate::authorize('changeStage', $lead);
 
         // Control de permisos para Vendedor: solo puede mover sus propios leads
         if ($user->isVendedor() && $lead->id_vendedor !== $user->id_usuario) {

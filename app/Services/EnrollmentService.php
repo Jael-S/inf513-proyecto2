@@ -77,12 +77,7 @@ class EnrollmentService
         try {
             Log::info("[MATRICULA-PROYECTO-2] Enviando matrícula para lead #{$lead->id_lead} ({$lead->nombre}) a {$urlEndpoint}: " . json_encode($payload));
 
-            $response = Http::timeout(35)
-                ->withHeaders([
-                    'Accept' => 'application/json',
-                    'Content-Type' => 'application/json',
-                ])
-                ->post($urlEndpoint, $payload);
+            $response = $this->enviarMatriculaHttp($urlEndpoint, $payload);
 
             if ($response->successful()) {
                 Log::info("[MATRICULA-PROYECTO-2] Respuesta exitosa para lead #{$lead->id_lead}: " . $response->body());
@@ -174,12 +169,7 @@ class EnrollmentService
         }
 
         try {
-            $response = Http::timeout(35)
-                ->withHeaders([
-                    'Accept' => 'application/json',
-                    'Content-Type' => 'application/json',
-                ])
-                ->post($urlEndpoint, $envio->payload);
+            $response = $this->enviarMatriculaHttp($urlEndpoint, $envio->payload);
 
             if ($response->successful()) {
                 $envio->update([
@@ -243,5 +233,81 @@ class EnrollmentService
         $soloDigitos = preg_replace('/[^0-9]/', '', $ci);
 
         return !empty($soloDigitos) ? $soloDigitos : trim($ci);
+    }
+
+    /**
+     * Envía la matrícula probando múltiples estrategias de red para evitar fallos de NAT Loopback en Tecnoweb
+     */
+    protected function enviarMatriculaHttp(string $urlEndpoint, array $payload): \Illuminate\Http\Client\Response
+    {
+        $attempts = [];
+
+        if (str_contains($urlEndpoint, 'tecnoweb.org.bo')) {
+            // 1. Intento primario con CURLOPT_RESOLVE a 127.0.0.1
+            $attempts[] = [
+                'url' => $urlEndpoint,
+                'options' => [
+                    'verify' => false,
+                    'curl' => [
+                        CURLOPT_RESOLVE => ['www.tecnoweb.org.bo:443:127.0.0.1', 'www.tecnoweb.org.bo:80:127.0.0.1'],
+                    ],
+                ],
+            ];
+
+            // 2. Loopback HTTP directo
+            $path = parse_url($urlEndpoint, PHP_URL_PATH);
+            $attempts[] = [
+                'url' => 'http://127.0.0.1' . $path,
+                'options' => [
+                    'headers' => ['Host' => 'www.tecnoweb.org.bo'],
+                ],
+            ];
+
+            // 3. Loopback HTTPS directo
+            $attempts[] = [
+                'url' => 'https://127.0.0.1' . $path,
+                'options' => [
+                    'verify' => false,
+                    'headers' => ['Host' => 'www.tecnoweb.org.bo'],
+                ],
+            ];
+
+            // 4. Intento normal
+            $attempts[] = [
+                'url' => $urlEndpoint,
+                'options' => ['verify' => false],
+            ];
+        } else {
+            $attempts[] = [
+                'url' => $urlEndpoint,
+                'options' => ['verify' => false],
+            ];
+        }
+
+        $headers = [
+            'Accept' => 'application/json',
+            'Content-Type' => 'application/json',
+        ];
+
+        $token = config('services.enrollment_api.token');
+        if (!empty($token)) {
+            $headers['Authorization'] = 'Bearer ' . $token;
+        }
+
+        $lastException = null;
+        foreach ($attempts as $att) {
+            try {
+                $response = Http::timeout(20)
+                    ->withOptions($att['options'] ?? [])
+                    ->withHeaders($headers)
+                    ->post($att['url'], $payload);
+
+                return $response;
+            } catch (\Throwable $e) {
+                $lastException = $e;
+            }
+        }
+
+        throw $lastException ?: new \Exception("Fallo de red al conectar con el endpoint de matrícula.");
     }
 }

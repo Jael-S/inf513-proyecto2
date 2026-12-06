@@ -10,6 +10,7 @@ use App\Services\BitacoraService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -25,6 +26,7 @@ class LeadInterestController extends Controller
     public function index(int $id): Response
     {
         $lead = Lead::with(['intereses.descuento'])->findOrFail($id);
+        Gate::authorize('view', $lead);
 
         return Inertia::render('Leads/Intereses/Index', [
             'lead' => $lead,
@@ -38,6 +40,7 @@ class LeadInterestController extends Controller
     public function store(Request $request, int $id): RedirectResponse
     {
         $lead = Lead::findOrFail($id);
+        Gate::authorize('manageInterests', $lead);
 
         // 1. Validación estricta según las reglas del modelo y la BD
         $validated = $request->validate([
@@ -117,6 +120,9 @@ class LeadInterestController extends Controller
      */
     public function destroy(int $id, int $interesId): RedirectResponse
     {
+        $lead = Lead::findOrFail($id);
+        Gate::authorize('manageInterests', $lead);
+
         $interes = LeadInteres::where('id_interes', $interesId)
             ->where('id_lead', $id)
             ->firstOrFail();

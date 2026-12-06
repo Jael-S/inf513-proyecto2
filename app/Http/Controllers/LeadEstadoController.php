@@ -7,6 +7,7 @@ use App\Models\Lead;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -31,6 +32,7 @@ class LeadEstadoController extends Controller
     public function enviarInstruccionesPago(Request $request, int $id): JsonResponse|RedirectResponse
     {
         $lead = Lead::with(['intereses', 'vendedor'])->findOrFail($id);
+        Gate::authorize('sendPaymentInstructions', $lead);
 
         $request->validate([
             'monto'    => ['required', 'numeric', 'min:1'],

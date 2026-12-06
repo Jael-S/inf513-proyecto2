@@ -7,8 +7,10 @@ use App\Models\Lead;
 use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PaymentController extends Controller
 {
@@ -20,9 +22,10 @@ class PaymentController extends Controller
     public function store(Request $request, int $id): RedirectResponse
     {
         $lead = Lead::findOrFail($id);
+        Gate::authorize('managePayments', $lead);
 
         $request->validate([
-            'comprobante' => 'nullable|file|mimes:jpg,jpeg,png,pdf,webp,svg|max:5120',
+            'comprobante' => 'nullable|file|mimes:jpg,jpeg,png,pdf,webp|max:5120',
             'monto' => 'nullable|numeric|min:0',
             'id_interes' => 'nullable|integer|exists:lead_interes,id_interes',
             'metodo_pago' => 'nullable|string|in:TRANSFERENCIA,QR,TARJETA,BILLETERA',
@@ -77,6 +80,69 @@ class PaymentController extends Controller
         );
 
         return redirect()->back()->with('success', 'Comprobante de pago registrado correctamente.');
+    }
+
+    public function archivo(int $id, Request $request): BinaryFileResponse
+    {
+        $comprobante = ComprobantePago::with('lead')->findOrFail($id);
+
+        if ($comprobante->lead) {
+            Gate::authorize('view', $comprobante->lead);
+        }
+
+        $rawPath = (string) $comprobante->getRawOriginal('archivo_url');
+        if ($rawPath === '') {
+            abort(404);
+        }
+
+        $relativePath = ltrim($rawPath, '/');
+        if (str_starts_with($relativePath, 'storage/')) {
+            $relativePath = substr($relativePath, strlen('storage/'));
+        }
+        $relativePath = ltrim($relativePath, '/');
+
+        if ($relativePath === '' || str_contains($relativePath, '..')) {
+            abort(404);
+        }
+
+        $realFile = null;
+        $baseDirs = [
+            storage_path('app/public'),
+            storage_path('app'),
+            public_path('storage'),
+        ];
+
+        foreach ($baseDirs as $baseDir) {
+            $realBase = realpath($baseDir);
+            if ($realBase === false) {
+                continue;
+            }
+
+            $candidate = realpath($realBase . DIRECTORY_SEPARATOR . $relativePath);
+            if (
+                $candidate !== false
+                && str_starts_with($candidate, $realBase . DIRECTORY_SEPARATOR)
+                && is_file($candidate)
+            ) {
+                $realFile = $candidate;
+                break;
+            }
+        }
+
+        if (!$realFile) {
+            abort(404);
+        }
+
+        $headers = [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=300',
+        ];
+
+        if (strtolower(pathinfo($realFile, PATHINFO_EXTENSION)) === 'svg') {
+            $headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+        }
+
+        return response()->file($realFile, $headers);
     }
 
     public function reviewQueue(Request $request): Response
