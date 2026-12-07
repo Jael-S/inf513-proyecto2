@@ -19,15 +19,18 @@ import {
   Kanban as KanbanIcon,
 } from 'lucide-react';
 
-function hasCrmEnrollment(lead) {
+function getEnrollmentOrigin(lead) {
   const enviosLead = lead.envios_matricula || lead.enviosMatricula || [];
+  if (enviosLead.some((e) => e.origen_registro === 'GRUPO_06')) {
+    return 'GRUPO_06';
+  }
   if (enviosLead.some((e) => e.estado === 'ENVIADO')) {
-    return true;
+    return 'CRM';
   }
 
   const comprobantes = lead.comprobantes || [];
   if (comprobantes.some((c) => c.envio_matricula?.estado === 'ENVIADO')) {
-    return true;
+    return 'CRM';
   }
 
   const intereses = lead.intereses || [];
@@ -38,10 +41,10 @@ function hasCrmEnrollment(lead) {
         (i.envios_matricula || i.enviosMatricula || []).some((e) => e.estado === 'ENVIADO')
     )
   ) {
-    return true;
+    return 'CRM';
   }
 
-  return false;
+  return 'REGISTRO';
 }
 
 export default function LeadsConvertidos({
@@ -58,20 +61,34 @@ export default function LeadsConvertidos({
   const [fechaDesde, setFechaDesde] = useState(filters?.fecha_desde || '');
   const [fechaHasta, setFechaHasta] = useState(filters?.fecha_hasta || '');
 
-  const handleFilterSubmit = (e) => {
-    e.preventDefault();
+  const applyFilters = (overrides = {}) => {
+    const params = {
+      search,
+      programa_interes: programaFilter,
+      id_vendedor: vendorFilter,
+      id_origen: originFilter,
+      fecha_desde: fechaDesde,
+      fecha_hasta: fechaHasta,
+      ...overrides,
+    };
+
     router.get(
       '/alumnos',
       {
-        search: search || undefined,
-        programa_interes: programaFilter || undefined,
-        id_vendedor: vendorFilter || undefined,
-        id_origen: originFilter || undefined,
-        fecha_desde: fechaDesde || undefined,
-        fecha_hasta: fechaHasta || undefined,
+        search: params.search || undefined,
+        programa_interes: params.programa_interes || undefined,
+        id_vendedor: params.id_vendedor || undefined,
+        id_origen: params.id_origen || undefined,
+        fecha_desde: params.fecha_desde || undefined,
+        fecha_hasta: params.fecha_hasta || undefined,
       },
-      { preserveState: true }
+      { preserveState: true, replace: true }
     );
+  };
+
+  const handleFilterSubmit = (e) => {
+    e.preventDefault();
+    applyFilters();
   };
 
   const handleClearFilters = () => {
@@ -145,13 +162,17 @@ export default function LeadsConvertidos({
               </label>
               <select
                 value={programaFilter}
-                onChange={(e) => setProgramaFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setProgramaFilter(val);
+                  applyFilters({ programa_interes: val });
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
               >
                 <option value="">Todos los Programas / Módulos</option>
                 <option value="SIN_INTERES">Sin programa asignado</option>
                 {programasFiltro.map((p, idx) => (
-                  <option key={p.value ?? p.id ?? idx} value={p.value}>
+                  <option key={p.value ?? p.key ?? p.id ?? idx} value={p.value ?? p.key}>
                     {p.label} ({p.total_leads})
                   </option>
                 ))}
@@ -260,7 +281,7 @@ export default function LeadsConvertidos({
                     const matriculados = (lead.intereses || []).filter(
                       (item) => item.estado === 'MATRICULADO'
                     );
-                    const enviadoCrm = hasCrmEnrollment(lead);
+                    const origenMatricula = getEnrollmentOrigin(lead);
                     const fechaConversion = lead.fecha_conversion || lead.updated_at;
 
                     return (
@@ -324,11 +345,13 @@ export default function LeadsConvertidos({
                         </td>
 
                         {/* Origen Matrícula */}
-                        <td className="px-6 py-4">
-                          {enviadoCrm ? (
-                            <Badge variant="info">CRM UNEXO</Badge>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {origenMatricula === 'GRUPO_06' ? (
+                            <Badge variant="warning" className="whitespace-nowrap">Grupo 06</Badge>
+                          ) : origenMatricula === 'CRM' ? (
+                            <Badge variant="info" className="whitespace-nowrap">CRM UNEXO</Badge>
                           ) : (
-                            <Badge variant="gray">Registro Directo</Badge>
+                            <Badge variant="gray" className="whitespace-nowrap">Registro</Badge>
                           )}
                         </td>
 

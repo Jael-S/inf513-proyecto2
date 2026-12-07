@@ -43,6 +43,7 @@ return [
         'token' => env('ENROLLMENT_API_TOKEN'),
     ],
     'crm_webhook' => [
+        'require_token' => filter_var(env('CRM_WEBHOOK_REQUIERE_TOKEN', false), FILTER_VALIDATE_BOOLEAN),
         'token' => env('CRM_WEBHOOK_TOKEN'),
     ],
 ];

@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'checkRole' => \App\Http\Middleware\CheckRole::class,
+            'webhook.token' => \App\Http\Middleware\VerifyWebhookToken::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

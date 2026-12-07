@@ -570,23 +570,20 @@ if (!$publicConfigurado && file_exists($publicSymlink) && is_dir($publicSymlink)
             }
         }
 
-        // Sincronizar directorio de almacenamiento publico hacia ~/proyecto2/storage
-        $storageSource = $baseApp . '/storage/app/public';
+        // Proteger comprobantes en ~/proyecto2/storage para que no queden expuestos sin autenticacion
         $storageDest = $publicSymlink . '/storage';
         if (!file_exists($storageDest)) {
-            if (!@symlink($storageSource, $storageDest)) {
-                @mkdir($storageDest, 0777, true);
-                if (file_exists($storageSource)) {
-                    copy_recursive($storageSource, $storageDest);
-                }
-            }
-        } else {
-            if (is_dir($storageDest) && file_exists($storageSource)) {
-                copy_recursive($storageSource, $storageDest);
-            }
+            @mkdir($storageDest, 0755, true);
         }
-        @chmod($storageDest, 0777);
-        out("OK: Directorio de almacenamiento publico preparado en ~/proyecto2/storage.");
+        $comprobantesPublicDir = $storageDest . '/comprobantes';
+        if (!file_exists($comprobantesPublicDir)) {
+            @mkdir($comprobantesPublicDir, 0755, true);
+        }
+        @file_put_contents(
+            $comprobantesPublicDir . '/.htaccess',
+            "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order allow,deny\n    Deny from all\n</IfModule>\n"
+        );
+        out("OK: Directorio ~/proyecto2/storage/comprobantes protegido contra acceso directo sin autenticacion.");
     } else {
         out("INFO: ~/proyecto2 es el directorio raiz de la aplicacion.");
         $publicConfigurado = true;

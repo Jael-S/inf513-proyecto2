@@ -32,6 +32,7 @@ export default function PipelineKanban({
   totalLeads = 0,
   motivosPerdida = [],
   vendedores = [],
+  programasFiltro = [],
   filters = {},
   catalogo = { programas: [], modulos_sueltos: [] },
 }) {
@@ -49,6 +50,7 @@ export default function PipelineKanban({
   // Filtros de búsqueda local/remota
   const [searchTerm, setSearchTerm] = useState(filters.search || '');
   const [selectedVendedor, setSelectedVendedor] = useState(filters.id_vendedor || '');
+  const [selectedPrograma, setSelectedPrograma] = useState(filters.programa_interes || '');
 
   // Modales interactivos
   const [lostModalData, setLostModalData] = useState(null); // { lead, targetStageId }
@@ -107,6 +109,7 @@ export default function PipelineKanban({
       {
         search: searchTerm || undefined,
         id_vendedor: selectedVendedor || undefined,
+        programa_interes: selectedPrograma || undefined,
       },
       { preserveState: true, replace: true }
     );
@@ -417,6 +420,33 @@ export default function PipelineKanban({
               />
             </form>
 
+            {/* Filtro por Programa / Módulo de interés */}
+            <select
+              value={selectedPrograma}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedPrograma(val);
+                router.get(
+                  '/pipeline',
+                  {
+                    search: searchTerm || undefined,
+                    id_vendedor: selectedVendedor || undefined,
+                    programa_interes: val || undefined,
+                  },
+                  { preserveState: true, replace: true }
+                );
+              }}
+              className="py-2 px-3 text-xs bg-[var(--bg-surface)] border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] text-[var(--text-heading)] focus:outline-none focus:border-[var(--color-primary)] shadow-2xs max-w-[230px]"
+            >
+              <option value="">Todos los programas / módulos</option>
+              <option value="SIN_INTERES">Sin programa asignado</option>
+              {programasFiltro.map((p, idx) => (
+                <option key={p.value ?? p.key ?? idx} value={p.value ?? p.key}>
+                  {p.label} ({p.total_leads})
+                </option>
+              ))}
+            </select>
+
             {/* Filtro por vendedor (Admin y Coordinador) */}
             {!isVendedor && vendedores.length > 0 && (
               <select
@@ -428,6 +458,7 @@ export default function PipelineKanban({
                     {
                       search: searchTerm || undefined,
                       id_vendedor: e.target.value || undefined,
+                      programa_interes: selectedPrograma || undefined,
                     },
                     { preserveState: true, replace: true }
                   );

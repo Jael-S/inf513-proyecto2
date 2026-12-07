@@ -58,10 +58,18 @@ export default function LeadsPool({
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     router.get('/leads/bolsa-comun', {
-      search,
-      id_origen: originFilter,
-      programa_interes: programaFilter,
+      search: search || undefined,
+      id_origen: originFilter || undefined,
+      programa_interes: programaFilter || undefined,
     }, { preserveState: true });
+  };
+
+  const applyPoolFilter = (nextPrograma, nextOrigin) => {
+    router.get('/leads/bolsa-comun', {
+      search: search || undefined,
+      id_origen: nextOrigin || undefined,
+      programa_interes: nextPrograma || undefined,
+    }, { preserveState: true, replace: true });
   };
 
   const handleClearFilters = () => {
@@ -180,13 +188,17 @@ export default function LeadsPool({
             <div>
               <select
                 value={programaFilter}
-                onChange={(e) => setProgramaFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setProgramaFilter(val);
+                  applyPoolFilter(val, originFilter);
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
               >
                 <option value="">Todos los Programas / Módulos</option>
                 <option value="SIN_INTERES">Sin programa asignado</option>
                 {programasFiltro.map((p, idx) => (
-                  <option key={p.value ?? p.id ?? idx} value={p.value}>
+                  <option key={p.value ?? p.key ?? p.id ?? idx} value={p.value ?? p.key}>
                     {p.label} ({p.total_leads})
                   </option>
                 ))}
@@ -196,7 +208,11 @@ export default function LeadsPool({
             <div>
               <select
                 value={originFilter}
-                onChange={(e) => setOriginFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setOriginFilter(val);
+                  applyPoolFilter(programaFilter, val);
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none"
               >
                 <option value="">Todos los Orígenes</option>

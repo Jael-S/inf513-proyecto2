@@ -42,5 +42,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('telemetria', function (Request $request) {
             return Limit::perMinute(30)->by($request->ip());
         });
+
+        RateLimiter::for('webhook-matriculas', function (Request $request) {
+            return Limit::perMinute(60)->by($request->ip());
+        });
     }
 }

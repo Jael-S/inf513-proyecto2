@@ -9,6 +9,7 @@ use App\Models\LeadInteres;
 use App\Models\OrigenLead;
 use App\Models\Profesion;
 use App\Models\Usuario;
+use App\Services\BitacoraService;
 use App\Services\CatalogService;
 use App\Services\RoundRobinService;
 use Illuminate\Http\RedirectResponse;
@@ -173,15 +174,14 @@ class PublicRegistrationController extends Controller
                         ? "Reingreso registrado desde el portal web para interés ya activo: {$validated['programa']}."
                         : "Nueva postulación registrada desde el portal web para programa adicional: {$validated['programa']}.");
 
-                Bitacora::create([
-                    'id_lead' => $lead->id_lead,
-                    'id_usuario' => 1,
-                    'id_etapa_anterior' => null,
-                    'id_etapa_nueva' => 1, // Etapa 1: Nuevo
-                    'tipo' => 'NOTA',
-                    'descripcion' => $descripcionBitacora,
-                    'created_at' => now(),
-                ]);
+                BitacoraService::registrar(
+                    $lead->id_lead,
+                    'NOTA',
+                    $descripcionBitacora,
+                    1,
+                    null,
+                    1
+                );
             });
 
             // Enviar correo de confirmación de postulación con link directo al endpoint de seguimiento

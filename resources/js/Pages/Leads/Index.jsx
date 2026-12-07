@@ -33,15 +33,28 @@ export default function LeadsIndex({
   const [vendorFilter, setVendorFilter] = useState(filters?.id_vendedor || '');
   const [programaFilter, setProgramaFilter] = useState(filters?.programa_interes || '');
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    router.get('/leads', {
+  const applyIndexFilters = (overrides = {}) => {
+    const params = {
       search,
       id_etapa: stageFilter,
       id_origen: originFilter,
       id_vendedor: vendorFilter,
       programa_interes: programaFilter,
-    }, { preserveState: true });
+      ...overrides,
+    };
+
+    router.get('/leads', {
+      search: params.search || undefined,
+      id_etapa: params.id_etapa || undefined,
+      id_origen: params.id_origen || undefined,
+      id_vendedor: params.id_vendedor || undefined,
+      programa_interes: params.programa_interes || undefined,
+    }, { preserveState: true, replace: true });
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    applyIndexFilters();
   };
 
   const handleClearFilters = () => {
@@ -123,13 +136,17 @@ export default function LeadsIndex({
             <div>
               <select
                 value={programaFilter}
-                onChange={(e) => setProgramaFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setProgramaFilter(val);
+                  applyIndexFilters({ programa_interes: val });
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
               >
                 <option value="">Todos los Programas / Módulos</option>
                 <option value="SIN_INTERES">Sin programa asignado</option>
                 {programasFiltro.map((p, idx) => (
-                  <option key={p.value ?? p.id ?? idx} value={p.value}>
+                  <option key={p.value ?? p.key ?? p.id ?? idx} value={p.value ?? p.key}>
                     {p.label} ({p.total_leads})
                   </option>
                 ))}
@@ -140,7 +157,11 @@ export default function LeadsIndex({
             <div>
               <select
                 value={stageFilter}
-                onChange={(e) => setStageFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStageFilter(val);
+                  applyIndexFilters({ id_etapa: val });
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
               >
                 <option value="">Todas las Etapas</option>
@@ -156,7 +177,11 @@ export default function LeadsIndex({
             <div>
               <select
                 value={originFilter}
-                onChange={(e) => setOriginFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setOriginFilter(val);
+                  applyIndexFilters({ id_origen: val });
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
               >
                 <option value="">Todos los Orígenes</option>
@@ -172,7 +197,11 @@ export default function LeadsIndex({
             <div>
               <select
                 value={vendorFilter}
-                onChange={(e) => setVendorFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setVendorFilter(val);
+                  applyIndexFilters({ id_vendedor: val });
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
               >
                 <option value="">Todos los Asesores</option>

@@ -26,10 +26,11 @@ class PipelineController extends Controller
     public function board(Request $request): Response
     {
         $user = $request->user();
-        $filtros = $request->only(['search', 'id_vendedor']);
+        $filtros = $request->only(['search', 'id_vendedor', 'programa_interes']);
 
         $tablero = $this->pipelineService->obtenerTablero($user, $filtros);
         $motivosPerdida = MotivoPerdida::orderBy('nombre')->get();
+        $programasFiltro = app(\App\Services\LeadService::class)->obtenerOpcionesProgramasInteres($user);
 
         $vendedores = [];
         if ($user->isAdmin() || $user->isCoordinador()) {
@@ -44,6 +45,7 @@ class PipelineController extends Controller
             'totalLeads' => $tablero['total_leads'],
             'motivosPerdida' => $motivosPerdida,
             'vendedores' => $vendedores,
+            'programasFiltro' => $programasFiltro,
             'filters' => $filtros,
             'catalogo' => $this->catalogService->getCatalogCompleto(),
         ]);

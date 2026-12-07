@@ -44,20 +44,34 @@ export default function LeadsPerdidos({
   const [reactivateNote, setReactivateNote] = useState('');
   const [reactivating, setReactivating] = useState(false);
 
-  const handleFilterSubmit = (e) => {
-    e.preventDefault();
+  const applyFilters = (overrides = {}) => {
+    const params = {
+      search,
+      id_motivo_perdida: motivoFilter,
+      programa_interes: programaFilter,
+      id_vendedor: vendorFilter,
+      fecha_desde: fechaDesde,
+      fecha_hasta: fechaHasta,
+      ...overrides,
+    };
+
     router.get(
       '/leads/perdidos',
       {
-        search: search || undefined,
-        id_motivo_perdida: motivoFilter || undefined,
-        programa_interes: programaFilter || undefined,
-        id_vendedor: vendorFilter || undefined,
-        fecha_desde: fechaDesde || undefined,
-        fecha_hasta: fechaHasta || undefined,
+        search: params.search || undefined,
+        id_motivo_perdida: params.id_motivo_perdida || undefined,
+        programa_interes: params.programa_interes || undefined,
+        id_vendedor: params.id_vendedor || undefined,
+        fecha_desde: params.fecha_desde || undefined,
+        fecha_hasta: params.fecha_hasta || undefined,
       },
-      { preserveState: true }
+      { preserveState: true, replace: true }
     );
+  };
+
+  const handleFilterSubmit = (e) => {
+    e.preventDefault();
+    applyFilters();
   };
 
   const handleClearFilters = () => {
@@ -159,7 +173,11 @@ export default function LeadsPerdidos({
               </label>
               <select
                 value={motivoFilter}
-                onChange={(e) => setMotivoFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setMotivoFilter(val);
+                  applyFilters({ id_motivo_perdida: val });
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
               >
                 <option value="">Todos los Motivos</option>
@@ -177,13 +195,17 @@ export default function LeadsPerdidos({
               </label>
               <select
                 value={programaFilter}
-                onChange={(e) => setProgramaFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setProgramaFilter(val);
+                  applyFilters({ programa_interes: val });
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
               >
                 <option value="">Todos los Programas / Módulos</option>
                 <option value="SIN_INTERES">Sin programa asignado</option>
                 {programasFiltro.map((p, idx) => (
-                  <option key={p.value ?? p.id ?? idx} value={p.value}>
+                  <option key={p.value ?? p.key ?? p.id ?? idx} value={p.value ?? p.key}>
                     {p.label} ({p.total_leads})
                   </option>
                 ))}

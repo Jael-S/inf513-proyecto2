@@ -57,6 +57,9 @@ class PipelineService
             });
         }
 
+        // Filtro por programa o módulo de interés
+        LeadService::aplicarFiltroPrograma($leadsQuery, $filtros['programa_interes'] ?? null);
+
         $allLeads = $leadsQuery->latest('updated_at')->get();
 
         // Agrupar prospectos por id_etapa (etapas terminales limitadas a los 20 más recientes)

@@ -123,6 +123,7 @@ class LeadService
 
             $opciones[$key] = [
                 'key' => $key,
+                'value' => $key,
                 'label' => $row->nombre_snapshot ?: $key,
                 'tipo' => $row->tipo,
                 'total_leads' => (int) $row->total_leads,
@@ -147,6 +148,7 @@ class LeadService
                         $label = trim(($programa['nombre'] ?? 'Programa') . ' - ' . ($version['nombre'] ?? "Versión {$version['id']}"));
                         $opciones[$key] = [
                             'key' => $key,
+                            'value' => $key,
                             'label' => $label,
                             'tipo' => 'PROGRAMA',
                             'total_leads' => 0,
@@ -165,6 +167,7 @@ class LeadService
                     if (!isset($opciones[$key])) {
                         $opciones[$key] = [
                             'key' => $key,
+                            'value' => $key,
                             'label' => $modulo['nombre'] ?? "Módulo {$modulo['id']}",
                             'tipo' => 'MODULO',
                             'total_leads' => 0,
@@ -298,7 +301,7 @@ class LeadService
     /**
      * Aplica el filtro de programa o módulo de interés sobre la relación intereses.
      */
-    protected function aplicarFiltroProgramaInteres(Builder $query, ?string $programaInteres): void
+    public static function aplicarFiltroPrograma(Builder $query, ?string $programaInteres): void
     {
         if (empty($programaInteres)) {
             return;
@@ -330,6 +333,14 @@ class LeadService
                 $query->whereHas('intereses', fn ($q) => $q->where('nombre_snapshot', $like, '%' . $texto . '%'));
             }
         }
+    }
+
+    /**
+     * Alias interno retrocompatible.
+     */
+    protected function aplicarFiltroProgramaInteres(Builder $query, ?string $programaInteres): void
+    {
+        self::aplicarFiltroPrograma($query, $programaInteres);
     }
 
     /**
@@ -365,15 +376,19 @@ class LeadService
                 BitacoraService::registrar(
                     $lead->id_lead,
                     'ASIGNACION',
-                    "Prospecto asignado al vendedor #{$idVendedor} en su registro inicial",
-                    $idCreador
+                    "Prospecto registrado directamente en el CRM y asignado al vendedor #{$idVendedor}",
+                    $idCreador,
+                    null,
+                    $lead->id_etapa
                 );
             } else {
                 BitacoraService::registrar(
                     $lead->id_lead,
                     'NOTA',
-                    'Prospecto registrado en la Bolsa Común',
-                    $idCreador
+                    'Prospecto registrado directamente en el CRM (Bolsa Común)',
+                    $idCreador,
+                    null,
+                    $lead->id_etapa
                 );
             }
 
