@@ -60,8 +60,7 @@ class ComprobantePago extends Model
     }
 
     /**
-     * Accesor para garantizar que la URL del comprobante siempre incluya
-     * el prefijo del subdirectorio (ej. /inf513/grupo05sc/proyecto2/storage/...)
+     * Accesor para servir el comprobante mediante la ruta protegida de Laravel.
      */
     public function getArchivoUrlAttribute(?string $value): string
     {
@@ -71,6 +70,9 @@ class ComprobantePago extends Model
         if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://')) {
             return $value;
         }
-        return asset(ltrim($value, '/'));
+        if ($this->id_comprobante) {
+            return '/pagos/' . $this->id_comprobante . '/archivo';
+        }
+        return '';
     }
 }

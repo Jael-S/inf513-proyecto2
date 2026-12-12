@@ -4,6 +4,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import Card from '@/Shared/Card';
 import Button from '@/Shared/Button';
 import Badge from '@/Shared/Badge';
+import Pagination from '@/Shared/Pagination';
 import {
   UserCheck,
   UserPlus,
@@ -18,20 +19,42 @@ import {
   X
 } from 'lucide-react';
 
-export default function LeadsIndex({ leads, filters, origenes = [], etapas = [], vendedores = [] }) {
+export default function LeadsIndex({
+  leads,
+  filters,
+  origenes = [],
+  etapas = [],
+  vendedores = [],
+  programasFiltro = [],
+}) {
   const [search, setSearch] = useState(filters?.search || '');
   const [stageFilter, setStageFilter] = useState(filters?.id_etapa || '');
   const [originFilter, setOriginFilter] = useState(filters?.id_origen || '');
   const [vendorFilter, setVendorFilter] = useState(filters?.id_vendedor || '');
+  const [programaFilter, setProgramaFilter] = useState(filters?.programa_interes || '');
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    router.get('/leads', {
+  const applyIndexFilters = (overrides = {}) => {
+    const params = {
       search,
       id_etapa: stageFilter,
       id_origen: originFilter,
       id_vendedor: vendorFilter,
-    }, { preserveState: true });
+      programa_interes: programaFilter,
+      ...overrides,
+    };
+
+    router.get('/leads', {
+      search: params.search || undefined,
+      id_etapa: params.id_etapa || undefined,
+      id_origen: params.id_origen || undefined,
+      id_vendedor: params.id_vendedor || undefined,
+      programa_interes: params.programa_interes || undefined,
+    }, { preserveState: true, replace: true });
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    applyIndexFilters();
   };
 
   const handleClearFilters = () => {
@@ -39,6 +62,7 @@ export default function LeadsIndex({ leads, filters, origenes = [], etapas = [],
     setStageFilter('');
     setOriginFilter('');
     setVendorFilter('');
+    setProgramaFilter('');
     router.get('/leads');
   };
 
@@ -95,7 +119,7 @@ export default function LeadsIndex({ leads, filters, origenes = [], etapas = [],
 
         {/* Barra de Filtros */}
         <Card compact>
-          <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
+          <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-center">
             {/* Buscador */}
             <div className="relative lg:col-span-2">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-secondary)]" />
@@ -108,11 +132,36 @@ export default function LeadsIndex({ leads, filters, origenes = [], etapas = [],
               />
             </div>
 
+            {/* Filtro Programa / Módulo de interés */}
+            <div>
+              <select
+                value={programaFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setProgramaFilter(val);
+                  applyIndexFilters({ programa_interes: val });
+                }}
+                className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
+              >
+                <option value="">Todos los Programas / Módulos</option>
+                <option value="SIN_INTERES">Sin programa asignado</option>
+                {programasFiltro.map((p, idx) => (
+                  <option key={p.value ?? p.key ?? p.id ?? idx} value={p.value ?? p.key}>
+                    {p.label} ({p.total_leads})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Filtro Etapa */}
             <div>
               <select
                 value={stageFilter}
-                onChange={(e) => setStageFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStageFilter(val);
+                  applyIndexFilters({ id_etapa: val });
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
               >
                 <option value="">Todas las Etapas</option>
@@ -128,7 +177,11 @@ export default function LeadsIndex({ leads, filters, origenes = [], etapas = [],
             <div>
               <select
                 value={originFilter}
-                onChange={(e) => setOriginFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setOriginFilter(val);
+                  applyIndexFilters({ id_origen: val });
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
               >
                 <option value="">Todos los Orígenes</option>
@@ -144,11 +197,15 @@ export default function LeadsIndex({ leads, filters, origenes = [], etapas = [],
             <div>
               <select
                 value={vendorFilter}
-                onChange={(e) => setVendorFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setVendorFilter(val);
+                  applyIndexFilters({ id_vendedor: val });
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
               >
                 <option value="">Todos los Asesores</option>
-                <option value="sin_asignar">⚠️ Bolsa Común (Sin Asignar)</option>
+                <option value="sin_asignar">Bolsa Común (Sin Asignar)</option>
                 {vendedores.map((vendedor) => (
                   <option key={vendedor.id_usuario} value={vendedor.id_usuario}>
                     {vendedor.nombre_completo}
@@ -163,7 +220,7 @@ export default function LeadsIndex({ leads, filters, origenes = [], etapas = [],
                 <Filter size={16} className="mr-1.5" />
                 Filtrar
               </Button>
-              {(search || stageFilter || originFilter || vendorFilter) && (
+              {(search || stageFilter || originFilter || vendorFilter || programaFilter) && (
                 <button
                   type="button"
                   onClick={handleClearFilters}
@@ -185,6 +242,7 @@ export default function LeadsIndex({ leads, filters, origenes = [], etapas = [],
                 <tr>
                   <th className="px-6 py-3.5">Prospecto</th>
                   <th className="px-6 py-3.5">Contacto</th>
+                  <th className="px-6 py-3.5">Programa / Módulo</th>
                   <th className="px-6 py-3.5">Origen</th>
                   <th className="px-6 py-3.5">Etapa</th>
                   <th className="px-6 py-3.5">Vendedor Asignado</th>
@@ -220,6 +278,27 @@ export default function LeadsIndex({ leads, filters, origenes = [], etapas = [],
                             <Mail size={13} className="text-[var(--color-secondary)]" />
                             <span className="truncate max-w-[180px]">{lead.correo}</span>
                           </div>
+                        )}
+                      </td>
+
+                      {/* Programa / Módulo */}
+                      <td className="px-6 py-4">
+                        {lead.intereses && lead.intereses.length > 0 ? (
+                          <div className="flex flex-wrap gap-1 max-w-[240px]">
+                            {lead.intereses.map((interes, idx) => (
+                              <span
+                                key={interes.id_interes || idx}
+                                className="inline-block px-2 py-0.5 text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-[var(--radius-sm)] truncate max-w-[220px]"
+                                title={interes.nombre_snapshot || interes.nombre_curso}
+                              >
+                                {interes.nombre_snapshot || interes.nombre_curso}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-[var(--text-muted)] italic">
+                            Sin interés registrado
+                          </span>
                         )}
                       </td>
 
@@ -279,7 +358,7 @@ export default function LeadsIndex({ leads, filters, origenes = [], etapas = [],
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-sm text-[var(--text-muted)]">
+                    <td colSpan={7} className="px-6 py-12 text-center text-sm text-[var(--text-muted)]">
                       <Inbox size={40} className="mx-auto mb-2 text-gray-300" />
                       <p className="font-semibold text-[var(--text-heading)]">No se encontraron prospectos</p>
                       <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -293,29 +372,13 @@ export default function LeadsIndex({ leads, filters, origenes = [], etapas = [],
           </div>
 
           {/* Paginación */}
-          {leads.links && leads.links.length > 3 && (
-            <div className="px-6 py-4 border-t border-[var(--border-color-light)] flex items-center justify-between">
-              <span className="text-xs text-[var(--text-muted)]">
-                Mostrando {leads.from || 0} a {leads.to || 0} de {leads.total} prospectos
-              </span>
-              <div className="flex gap-1">
-                {leads.links.map((link, idx) => (
-                  <Link
-                    key={idx}
-                    href={link.url || '#'}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-[var(--radius-sm)] transition ${
-                      link.active
-                        ? 'bg-[var(--color-primary)] text-white'
-                        : link.url
-                        ? 'bg-white text-[var(--text-main)] border border-[var(--border-color-dark)] hover:bg-gray-50'
-                        : 'text-gray-300 pointer-events-none'
-                    }`}
-                    dangerouslySetInnerHTML={{ __html: link.label }}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
+          <Pagination
+            links={leads.links}
+            from={leads.from}
+            to={leads.to}
+            total={leads.total}
+            label="prospectos"
+          />
         </Card>
       </div>
     </AppLayout>

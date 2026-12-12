@@ -32,6 +32,7 @@ export default function PipelineKanban({
   totalLeads = 0,
   motivosPerdida = [],
   vendedores = [],
+  programasFiltro = [],
   filters = {},
   catalogo = { programas: [], modulos_sueltos: [] },
 }) {
@@ -49,6 +50,7 @@ export default function PipelineKanban({
   // Filtros de búsqueda local/remota
   const [searchTerm, setSearchTerm] = useState(filters.search || '');
   const [selectedVendedor, setSelectedVendedor] = useState(filters.id_vendedor || '');
+  const [selectedPrograma, setSelectedPrograma] = useState(filters.programa_interes || '');
 
   // Modales interactivos
   const [lostModalData, setLostModalData] = useState(null); // { lead, targetStageId }
@@ -107,6 +109,7 @@ export default function PipelineKanban({
       {
         search: searchTerm || undefined,
         id_vendedor: selectedVendedor || undefined,
+        programa_interes: selectedPrograma || undefined,
       },
       { preserveState: true, replace: true }
     );
@@ -417,6 +420,33 @@ export default function PipelineKanban({
               />
             </form>
 
+            {/* Filtro por Programa / Módulo de interés */}
+            <select
+              value={selectedPrograma}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedPrograma(val);
+                router.get(
+                  '/pipeline',
+                  {
+                    search: searchTerm || undefined,
+                    id_vendedor: selectedVendedor || undefined,
+                    programa_interes: val || undefined,
+                  },
+                  { preserveState: true, replace: true }
+                );
+              }}
+              className="py-2 px-3 text-xs bg-[var(--bg-surface)] border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] text-[var(--text-heading)] focus:outline-none focus:border-[var(--color-primary)] shadow-2xs max-w-[230px]"
+            >
+              <option value="">Todos los programas / módulos</option>
+              <option value="SIN_INTERES">Sin programa asignado</option>
+              {programasFiltro.map((p, idx) => (
+                <option key={p.value ?? p.key ?? idx} value={p.value ?? p.key}>
+                  {p.label} ({p.total_leads})
+                </option>
+              ))}
+            </select>
+
             {/* Filtro por vendedor (Admin y Coordinador) */}
             {!isVendedor && vendedores.length > 0 && (
               <select
@@ -428,6 +458,7 @@ export default function PipelineKanban({
                     {
                       search: searchTerm || undefined,
                       id_vendedor: e.target.value || undefined,
+                      programa_interes: selectedPrograma || undefined,
                     },
                     { preserveState: true, replace: true }
                   );
@@ -494,7 +525,9 @@ export default function PipelineKanban({
                     <span
                       className={`text-[11px] font-bold px-2 py-0.5 rounded-full border shadow-2xs ${style.countBadge}`}
                     >
-                      {columna.leads?.length || 0}
+                      {columna.limitado
+                        ? `${columna.leads?.length || 0} / ${columna.total_etapa ?? columna.leads?.length ?? 0}`
+                        : columna.leads?.length || 0}
                     </span>
                   </div>
 
@@ -644,6 +677,29 @@ export default function PipelineKanban({
                         );
                       })
                     )}
+
+                    {(columna.id_etapa === 5 || columna.id_etapa === 6) &&
+                      (columna.limitado ||
+                        (columna.total_etapa ?? 0) > 20 ||
+                        (columna.leads?.length || 0) > 0) && (
+                        <div className="pt-2 border-t border-slate-200/80 text-center">
+                          <Link
+                            href={columna.id_etapa === 5 ? '/alumnos' : '/leads/perdidos'}
+                            className="inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-blue-700 hover:text-blue-900 hover:underline py-1.5 px-2 rounded-lg hover:bg-white/70 transition"
+                          >
+                            <span>
+                              {columna.limitado || (columna.total_etapa ?? 0) > 20
+                                ? columna.id_etapa === 5
+                                  ? 'Mostrando los 20 más recientes — Ver todos en Alumnos Convertidos'
+                                  : 'Mostrando los 20 más recientes — Ver todos en Leads Perdidos'
+                                : columna.id_etapa === 5
+                                ? 'Ver todos en Alumnos Convertidos'
+                                : 'Ver todos en Leads Perdidos'}
+                            </span>
+                            <ExternalLink size={11} className="shrink-0" />
+                          </Link>
+                        </div>
+                      )}
                   </div>
                 </div>
               );

@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Head, useForm, router } from '@inertiajs/react';
+import { Head, Link, useForm, router } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import Button from '@/Shared/Button';
 import Badge from '@/Shared/Badge';
 import ConfirmModal from '@/Shared/ConfirmModal';
-import { Plus, Edit2, Trash2, XCircle, AlertCircle, X, Check } from 'lucide-react';
+import { Plus, Edit2, Trash2, XCircle, AlertCircle, X, Check, ExternalLink } from 'lucide-react';
 
 export default function MotivosPerdidaIndex({ motivos = [] }) {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -72,19 +72,28 @@ export default function MotivosPerdidaIndex({ motivos = [] }) {
             </p>
           </div>
 
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => {
-              createForm.reset();
-              createForm.clearErrors();
-              setIsCreateOpen(true);
-            }}
-            className="inline-flex items-center gap-2 self-start sm:self-auto cursor-pointer"
-          >
-            <Plus size={18} />
-            Nuevo Motivo
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            <Link href="/leads/perdidos">
+              <Button variant="secondary" className="inline-flex items-center gap-2 cursor-pointer">
+                <ExternalLink size={16} />
+                Ver Leads Perdidos
+              </Button>
+            </Link>
+
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                createForm.reset();
+                createForm.clearErrors();
+                setIsCreateOpen(true);
+              }}
+              className="inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Plus size={18} />
+              Nuevo Motivo
+            </Button>
+          </div>
         </div>
 
         {/* Tabla de Motivos de Pérdida */}
@@ -122,12 +131,21 @@ export default function MotivosPerdidaIndex({ motivos = [] }) {
                         {motivo.nombre}
                       </td>
                       <td className="py-3.5 px-4 text-center">
-                        <Badge
-                          variant={motivo.leads_count > 0 ? 'danger' : 'gray'}
-                          className="font-mono"
-                        >
-                          {motivo.leads_count} prospecto{motivo.leads_count === 1 ? '' : 's'}
-                        </Badge>
+                        {motivo.leads_count > 0 ? (
+                          <Link
+                            href={`/leads/perdidos?id_motivo_perdida=${motivo.id_motivo}`}
+                            className="hover:opacity-80 transition inline-block"
+                            title="Ver estos leads perdidos"
+                          >
+                            <Badge variant="danger" className="font-mono">
+                              {motivo.leads_count} prospecto{motivo.leads_count === 1 ? '' : 's'}
+                            </Badge>
+                          </Link>
+                        ) : (
+                          <Badge variant="gray" className="font-mono">
+                            {motivo.leads_count} prospecto{motivo.leads_count === 1 ? '' : 's'}
+                          </Badge>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">

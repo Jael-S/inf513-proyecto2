@@ -9,6 +9,7 @@ use App\Models\LeadInteres;
 use App\Models\OrigenLead;
 use App\Models\Profesion;
 use App\Models\Usuario;
+use App\Services\BitacoraService;
 use App\Services\CatalogService;
 use App\Services\RoundRobinService;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +40,7 @@ class PublicRegistrationController extends Controller
         return Inertia::render('Landing', [
             'programas' => $catalogo['programas'],
             'modulos' => $catalogo['modulos'],
+            'catalogo_info' => $catalogo['catalogo_info'],
             'descuentos' => $descuentos,
             'profesiones' => $profesiones,
         ]);
@@ -56,6 +58,7 @@ class PublicRegistrationController extends Controller
         return Inertia::render('PublicRegistration', [
             'programas' => $catalogo['programas'],
             'modulos' => $catalogo['modulos'],
+            'catalogo_info' => $catalogo['catalogo_info'],
             'descuentos' => $descuentos,
             'profesiones' => $profesiones,
         ]);
@@ -66,6 +69,12 @@ class PublicRegistrationController extends Controller
      */
     public function register(Request $request): RedirectResponse
     {
+        if ($request->filled('website')) {
+            return redirect()->back()->with([
+                'success' => 'Tu postulacion ha sido registrada con exito en UNEXO FICCT! Tu solicitud ingreso a la plataforma y un asesor se pondra en contacto contigo a la brevedad.',
+            ]);
+        }
+
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'min:3', 'max:120'],
             'telefono' => ['required', 'string', 'min:7', 'max:25'],
@@ -122,19 +131,12 @@ class PublicRegistrationController extends Controller
                         'created_by' => 1, // Admin sistema
                     ]);
                 } else {
-                    // Actualizar datos si viene información más completa
-                    $updateData = [
-                        'nombre' => $validated['nombre'] ?: $lead->nombre,
-                        'ciudad' => $validated['ciudad'] ?: $lead->ciudad,
-                        'correo' => $validated['correo'] ?: $lead->correo,
-                    ];
+                    // No sobrescribir datos del postulante existente; solo asegurar token de seguimiento
                     if (empty($lead->token_seguimiento)) {
-                        $updateData['token_seguimiento'] = \Illuminate\Support\Str::random(48);
+                        $lead->update([
+                            'token_seguimiento' => \Illuminate\Support\Str::random(48),
+                        ]);
                     }
-                    if (!empty($validated['id_profesion'])) {
-                        $updateData['id_profesion'] = $validated['id_profesion'];
-                    }
-                    $lead->update($updateData);
                 }
 
                 $leadCreadoOActualizado = $lead;
@@ -146,28 +148,40 @@ class PublicRegistrationController extends Controller
                 $idVersion = $tipo === 'PROGRAMA' ? ($validated['id_interes_externo'] ?? 1) : null;
                 $idModulo = $tipo === 'MODULO' ? ($validated['id_interes_externo'] ?? 1) : null;
 
-                LeadInteres::create([
-                    'id_lead' => $lead->id_lead,
-                    'tipo' => $tipo,
-                    'id_version_externo' => $idVersion,
-                    'id_modulo_externo' => $idModulo,
-                    'nombre_snapshot' => $validated['programa'],
-                    'monto_pactado' => $precio,
-                    'estado' => 'INTERESADO',
-                ]);
+                $interesActivoExiste = LeadInteres::where('id_lead', $lead->id_lead)
+                    ->where('tipo', $tipo)
+                    ->when($tipo === 'PROGRAMA', fn ($q) => $q->where('id_version_externo', $idVersion))
+                    ->when($tipo === 'MODULO', fn ($q) => $q->where('id_modulo_externo', $idModulo))
+                    ->where('estado', '!=', 'DESCARTADO')
+                    ->exists();
+
+                if (!$interesActivoExiste) {
+                    LeadInteres::create([
+                        'id_lead' => $lead->id_lead,
+                        'tipo' => $tipo,
+                        'id_version_externo' => $idVersion,
+                        'id_modulo_externo' => $idModulo,
+                        'nombre_snapshot' => $validated['programa'],
+                        'monto_pactado' => $precio,
+                        'estado' => 'INTERESADO',
+                    ]);
+                }
 
                 // 4. Registrar en Bitácora (Permanece en Etapa 1 Nuevo, SIN vendedor asignado en Bolsa Común)
-                Bitacora::create([
-                    'id_lead' => $lead->id_lead,
-                    'id_usuario' => 1,
-                    'id_etapa_anterior' => null,
-                    'id_etapa_nueva' => 1, // Etapa 1: Nuevo
-                    'tipo' => 'NOTA',
-                    'descripcion' => $esNuevo
-                        ? "Postulación autónoma registrada desde el portal web en etapa 'Nuevo' (Bolsa Común, sin vendedor) para: {$validated['programa']}."
-                        : "Nueva postulación registrada desde el portal web para programa adicional: {$validated['programa']}.",
-                    'created_at' => now(),
-                ]);
+                $descripcionBitacora = $esNuevo
+                    ? "Postulación autónoma registrada desde el portal web en etapa 'Nuevo' (Bolsa Común, sin vendedor) para: {$validated['programa']}."
+                    : ($interesActivoExiste
+                        ? "Reingreso registrado desde el portal web para interés ya activo: {$validated['programa']}."
+                        : "Nueva postulación registrada desde el portal web para programa adicional: {$validated['programa']}.");
+
+                BitacoraService::registrar(
+                    $lead->id_lead,
+                    'NOTA',
+                    $descripcionBitacora,
+                    1,
+                    null,
+                    1
+                );
             });
 
             // Enviar correo de confirmación de postulación con link directo al endpoint de seguimiento
@@ -204,9 +218,17 @@ class PublicRegistrationController extends Controller
     {
         $programasHabilitados = [];
         $modulosHabilitados = [];
+        $catalogoInfo = [
+            'origen' => 'MOCK_LOCAL',
+            'conexion_exitosa' => false,
+            'error_conexion' => null,
+        ];
 
         try {
             $cat = $this->catalogService->getCatalogCompleto();
+            $catalogoInfo['origen'] = $cat['origen'] ?? 'MOCK_LOCAL';
+            $catalogoInfo['conexion_exitosa'] = $cat['conexion_exitosa'] ?? false;
+            $catalogoInfo['error_conexion'] = $cat['error_conexion'] ?? null;
             
             // 1. Programas: Únicamente aquellos con cohortes activas (versiones abiertas para inscripción)
             $programasRaw = $cat['programas'] ?? [];
@@ -214,6 +236,7 @@ class PublicRegistrationController extends Controller
                 $versiones = $p['versiones'] ?? [];
                 if (!empty($versiones)) {
                     $cohorteActiva = $versiones[0];
+                    $esMock = $p['es_mock'] ?? false;
                     $programasHabilitados[] = [
                         'id_item_externo' => $cohorteActiva['id'] ?? $p['id'],
                         'codigo' => $p['codigo'] ?? 'PRG',
@@ -223,9 +246,10 @@ class PublicRegistrationController extends Controller
                         'descripcion' => $p['descripcion'] ?? 'Programa completo avalado por la FICCT.',
                         'modalidad' => 'Virtual / Presencial Módulo 236',
                         'duracion' => ($p['cantidad_modulos'] ?? count($p['modulos'] ?? [])) . ' Módulos Académicos',
-                        'badge' => 'CONVOCATORIA ABIERTA',
+                        'badge' => $esMock ? 'MODO MOCK' : 'CONVOCATORIA ABIERTA',
                         'imagen' => '/images/landing/crm.jpg',
                         'cohorte_nombre' => $cohorteActiva['nombre'] ?? '',
+                        'es_mock' => $esMock,
                     ];
                 }
             }
@@ -237,6 +261,7 @@ class PublicRegistrationController extends Controller
                 $grupos = $m['grupos'] ?? [];
                 if (!empty($grupos)) {
                     $grupoActivo = $grupos[0];
+                    $esMock = $m['es_mock'] ?? false;
                     $modulosHabilitados[] = [
                         'id_item_externo' => $grupoActivo['id'] ?? $m['id'],
                         'codigo' => $m['codigo'] ?? 'MOD',
@@ -246,9 +271,10 @@ class PublicRegistrationController extends Controller
                         'descripcion' => $m['descripcion'] ?? 'Módulo independiente con certificación oficial FICCT.',
                         'modalidad' => 'Online Sincrónico',
                         'duracion' => ($m['horas'] ?? 20) . ' Horas',
-                        'badge' => 'GRUPO HABILITADO',
+                        'badge' => $esMock ? 'MODO MOCK' : 'GRUPO HABILITADO',
                         'imagen' => $imgList[$idx % count($imgList)],
                         'grupo_nombre' => $grupoActivo['nombre'] ?? '',
+                        'es_mock' => $esMock,
                     ];
                 }
             }
@@ -256,56 +282,10 @@ class PublicRegistrationController extends Controller
             Log::warning("[LANDING] Error obteniendo catálogo externo: " . $e->getMessage());
         }
 
-        // Fallbacks seguros de la FICCT en caso de indisponibilidad externa
-        if (empty($programasHabilitados)) {
-            $programasHabilitados = [
-                [
-                    'id_item_externo' => 1,
-                    'codigo' => 'IAA-2026',
-                    'nombre' => 'Inteligencia Artificial Aplicada',
-                    'tipo' => 'PROGRAMA',
-                    'precio' => 2600.00,
-                    'descripcion' => 'Programa completo para aplicar IA en empresas: fundamentos, Python, Machine Learning e IA Generativa.',
-                    'modalidad' => 'Virtual / Presencial Módulo 236',
-                    'duracion' => '4 Módulos Académicos',
-                    'badge' => 'CONVOCATORIA ABIERTA',
-                    'imagen' => '/images/landing/crm.jpg',
-                ],
-            ];
-        }
-
-        if (empty($modulosHabilitados)) {
-            $modulosHabilitados = [
-                [
-                    'id_item_externo' => 1,
-                    'codigo' => 'IAA-01',
-                    'nombre' => 'Fundamentos de Inteligencia Artificial',
-                    'tipo' => 'MODULO',
-                    'precio' => 650.00,
-                    'descripcion' => 'Tipos de aprendizaje, casos de uso empresarial y conceptos nucleares.',
-                    'modalidad' => 'Online Sincrónico',
-                    'duracion' => '20 Horas',
-                    'badge' => 'GRUPO HABILITADO',
-                    'imagen' => '/images/landing/crm2.jpg',
-                ],
-                [
-                    'id_item_externo' => 2,
-                    'codigo' => 'IAA-02',
-                    'nombre' => 'Python para IA',
-                    'tipo' => 'MODULO',
-                    'precio' => 650.00,
-                    'descripcion' => 'Estructuras de datos, sintaxis moderna y librerías científicas.',
-                    'modalidad' => 'Online Sincrónico',
-                    'duracion' => '24 Horas',
-                    'badge' => 'GRUPO HABILITADO',
-                    'imagen' => '/images/landing/crm3.jpg',
-                ],
-            ];
-        }
-
         return [
             'programas' => $programasHabilitados,
             'modulos' => $modulosHabilitados,
+            'catalogo_info' => $catalogoInfo,
         ];
     }
 }

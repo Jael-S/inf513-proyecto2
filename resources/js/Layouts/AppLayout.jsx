@@ -182,6 +182,7 @@ export default function AppLayout({ children, title, hideFlash = false }) {
       items: [
         { name: 'Tablero Pipeline', href: '/pipeline', icon: Kanban, roles: ['Administrador', 'Coordinador', 'Vendedor'] },
         { name: 'Mis Prospectos', href: '/leads', icon: UserCheck, roles: ['Administrador', 'Coordinador', 'Vendedor'] },
+        { name: 'Alumnos Convertidos', href: '/alumnos', icon: GraduationCap, roles: ['Administrador', 'Coordinador', 'Vendedor'] },
       ]
     },
     {
@@ -189,6 +190,7 @@ export default function AppLayout({ children, title, hideFlash = false }) {
       title: 'MOTIVOS DE PÉRDIDA',
       items: [
         { name: 'Gestión de Motivos', href: '/motivos-perdida', icon: XCircle, roles: ['Administrador', 'Coordinador'] },
+        { name: 'Leads Perdidos', href: '/leads/perdidos', icon: XCircle, roles: ['Administrador', 'Coordinador', 'Vendedor'] },
       ]
     },
     {

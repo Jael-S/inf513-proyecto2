@@ -7,6 +7,7 @@ use App\Models\Lead;
 use App\Services\BitacoraService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,6 +20,7 @@ class BitacoraController extends Controller
     public function timeline(int $id): Response
     {
         $lead = Lead::findOrFail($id);
+        Gate::authorize('view', $lead);
         $eventos = $this->bitacoraService->obtenerHistorial($id);
 
         return Inertia::render('Bitacora/Timeline', [
@@ -29,6 +31,9 @@ class BitacoraController extends Controller
 
     public function addNote(Request $request, int $id): RedirectResponse
     {
+        $lead = Lead::findOrFail($id);
+        Gate::authorize('manageNotes', $lead);
+
         $request->validate([
             'descripcion' => 'required|string|max:1000',
         ]);

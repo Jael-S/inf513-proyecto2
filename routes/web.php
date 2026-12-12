@@ -26,7 +26,9 @@ use App\Http\Controllers\LeadEstadoController;
 // Paso 6: Landing Page Corporativa FICCT en Raíz (/) y Captación Libre
 Route::get('/', [PublicRegistrationController::class, 'landing'])->name('landing');
 Route::get('/registro', [PublicRegistrationController::class, 'showForm'])->name('registro.form');
-Route::post('/registro', [PublicRegistrationController::class, 'register'])->name('registro.submit');
+Route::post('/registro', [PublicRegistrationController::class, 'register'])
+    ->middleware('throttle:public-register')
+    ->name('registro.submit');
 
 // Seguimiento público del postulante mediante token (sin credenciales)
 Route::get('/estado/{token}', [LeadEstadoController::class, 'show'])->name('lead.estado');
@@ -34,11 +36,13 @@ Route::get('/estado/{token}', [LeadEstadoController::class, 'show'])->name('lead
 // Rutas Públicas (Auth)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
     // Paso 4: Recuperación de Contraseñas (Brevo SMTP / Signed URLs)
     Route::get('/recuperar-password', [PasswordResetController::class, 'showForgotPasswordForm'])->name('password.request');
-    Route::post('/recuperar-password', [PasswordResetController::class, 'sendResetLink'])->name('password.email');
+    Route::post('/recuperar-password', [PasswordResetController::class, 'sendResetLink'])
+        ->middleware('throttle:password-reset')
+        ->name('password.email');
     Route::get('/reset-password/{id}', [PasswordResetController::class, 'showResetPasswordForm'])->name('password.reset');
     Route::post('/reset-password/{id}', [PasswordResetController::class, 'resetPassword'])->name('password.update');
 });
@@ -84,6 +88,8 @@ Route::middleware('auth')->group(function () {
     // Módulo 2: Gestión de Prospectos (Leads) - Acceso según rol
     Route::middleware('checkRole:Administrador,Coordinador,Vendedor')->group(function () {
         Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');
+        Route::get('/alumnos', [LeadController::class, 'convertidos'])->name('leads.convertidos');
+        Route::get('/leads/perdidos', [LeadController::class, 'perdidos'])->name('leads.perdidos');
         Route::get('/leads/create', [LeadController::class, 'create'])->name('leads.create');
         Route::post('/leads', [LeadController::class, 'store'])->name('leads.store');
         Route::get('/leads/{id}', [LeadController::class, 'show'])->whereNumber('id')->name('leads.show');
@@ -93,6 +99,11 @@ Route::middleware('auth')->group(function () {
         // Pipeline Kanban (Administrador, Coordinador y Vendedor)
         Route::get('/pipeline', [PipelineController::class, 'board'])->name('pipeline.board');
         Route::patch('/leads/{id}/etapa', [PipelineController::class, 'changeStage'])->whereNumber('id')->name('leads.etapa');
+    });
+
+    // Reactivación de Leads Perdidos (Exclusivo Administrador)
+    Route::middleware('checkRole:Administrador')->group(function () {
+        Route::post('/leads/{id}/reactivar', [LeadController::class, 'reactivar'])->whereNumber('id')->name('leads.reactivar');
     });
 
     // Canales de Origen (Administrador y Coordinador)
@@ -174,47 +185,44 @@ Route::middleware('auth')->group(function () {
         Route::post('/leads/{id}/recordatorios', [RecordatorioController::class, 'store'])->whereNumber('id')->name('leads.recordatorios.store');
         Route::patch('/recordatorios/{id}/completar', [RecordatorioController::class, 'completar'])->whereNumber('id')->name('recordatorios.completar');
 
-        // Subir Comprobante de Pago
+        // Subir Comprobante de Pago y Descarga Autenticada
         Route::post('/leads/{id}/comprobantes', [PaymentController::class, 'store'])->whereNumber('id')->name('leads.comprobantes.store');
+        Route::get('/pagos/{id}/archivo', [PaymentController::class, 'archivo'])->whereNumber('id')->name('pagos.archivo');
 
         // Enviar instrucciones de pago al prospecto (WhatsApp / Correo)
         Route::post('/leads/{id}/enviar-instrucciones-pago', [LeadEstadoController::class, 'enviarInstruccionesPago'])->whereNumber('id')->name('leads.enviar-instrucciones');
     });
 });
 
-// Fallback de acceso a storage para entornos donde symlink() tiene permisos denegados (Tecnoweb)
+// Fallback seguro de acceso a storage publico no sensible (prohibe comprobantes y path traversal)
 Route::get('/storage/{path}', function (string $path) {
-    $cleanPath = ltrim($path, '/');
-    $filePath = storage_path('app/public/' . $cleanPath);
+    $cleanPath = ltrim(str_replace('\\', '/', $path), '/');
 
-    if (file_exists($filePath) && is_file($filePath)) {
-        return response()->file($filePath);
+    if (
+        $cleanPath === ''
+        || str_contains($cleanPath, '..')
+        || str_starts_with(strtolower($cleanPath), 'comprobantes/')
+        || str_contains(strtolower($cleanPath), 'comprobantes')
+    ) {
+        abort(403, 'Acceso restringido. Los comprobantes requieren sesion autenticada.');
     }
 
-    $publicPath = public_path('storage/' . $cleanPath);
-    if (file_exists($publicPath) && is_file($publicPath)) {
-        return response()->file($publicPath);
-    }
+    foreach ([storage_path('app/public'), public_path('storage')] as $baseDir) {
+        $realBase = realpath($baseDir);
+        if ($realBase === false) {
+            continue;
+        }
 
-    // Si es un comprobante demo o imagen/documento no presente en disco, devolver voucher digital generado al instante
-    if (str_contains($cleanPath, 'comprobantes') || preg_match('/\.(png|jpg|jpeg|svg|webp|pdf)$/i', $cleanPath)) {
-        $baseName = htmlspecialchars(basename($cleanPath));
-        $svg = <<<SVG
-<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420">
-  <rect width="600" height="420" rx="16" fill="#0f172a"/>
-  <rect x="20" y="20" width="560" height="380" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 4"/>
-  <circle cx="300" cy="110" r="45" fill="#0369a1"/>
-  <path d="M285 110l10 10 20-20" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <text x="300" y="190" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#f8fafc" text-anchor="middle">COMPROBANTE DE PAGO OFICIAL</text>
-  <text x="300" y="220" font-family="system-ui, sans-serif" font-size="13" font-weight="600" fill="#38bdf8" text-anchor="middle">UNEXO FICCT · UNIVERSIDAD AUTONOMA GABRIEL RENE MORENO</text>
-  <rect x="60" y="245" width="480" height="55" rx="8" fill="#0f172a" stroke="#334155"/>
-  <text x="80" y="278" font-family="monospace" font-size="13" fill="#94a3b8">REFERENCIA / ARCHIVO:</text>
-  <text x="520" y="278" font-family="monospace" font-size="13" font-weight="700" fill="#34d399" text-anchor="end">{$baseName}</text>
-  <text x="300" y="340" font-family="system-ui, sans-serif" font-size="12" fill="#64748b" text-anchor="middle">Documento comercial validado para matriculacion universitaria interna</text>
-  <text x="300" y="365" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#10b981" text-anchor="middle">ESTADO: CONCILIADO EN BANCO UNION</text>
-</svg>
-SVG;
-        return response($svg, 200)->header('Content-Type', 'image/svg+xml');
+        $candidate = realpath($realBase . DIRECTORY_SEPARATOR . $cleanPath);
+        if (
+            $candidate !== false
+            && str_starts_with($candidate, $realBase . DIRECTORY_SEPARATOR)
+            && is_file($candidate)
+        ) {
+            return response()->file($candidate, [
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
     }
 
     abort(404);
@@ -222,10 +230,15 @@ SVG;
 
 // Telemetría cliente: captura errores del navegador (imágenes 404, fallos de rutas o peticiones) y los inyecta en laravel.log
 Route::post('/api/telemetria/cliente', function (\Illuminate\Http\Request $request) {
-    $tipo = $request->input('tipo', 'ERROR_CLIENTE');
-    $url = $request->input('url', 'N/A');
-    $mensaje = $request->input('mensaje', 'Error en navegador');
-    $vista = $request->input('vista', 'N/A');
+    $sanitizar = static function ($valor, int $maxLen = 250): string {
+        $limpio = preg_replace('/[\r\n\t\x00-\x1F\x7F]+/u', ' ', (string) $valor);
+        return mb_substr(trim((string) $limpio), 0, $maxLen);
+    };
+
+    $tipo = $sanitizar($request->input('tipo', 'ERROR_CLIENTE'), 60);
+    $url = $sanitizar($request->input('url', 'N/A'), 250);
+    $mensaje = $sanitizar($request->input('mensaje', 'Error en navegador'), 300);
+    $vista = $sanitizar($request->input('vista', 'N/A'), 120);
 
     if ($tipo === 'IMAGEN_NO_CARGADA_404') {
         \Illuminate\Support\Facades\Log::error("[IMAGEN_NO_CARGADA_404] Recurso multimedia no encontrado en el servidor: {$url} | En vista: {$vista}");
@@ -236,4 +249,4 @@ Route::post('/api/telemetria/cliente', function (\Illuminate\Http\Request $reque
     }
 
     return response()->json(['ok' => true]);
-});
+})->middleware('throttle:telemetria');

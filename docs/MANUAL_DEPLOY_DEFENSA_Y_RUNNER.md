@@ -279,7 +279,7 @@ Dado que en Tecnoweb no hay consola SSH ni Cockpit habilitado, todo el empaqueta
 Abre tu terminal en Linux y ejecuta:
 
 ```bash
-cd /home/nataly/Projects/crm-educativo/crm
+cd /home/nataly/Projects/crm-educativo/inf513-proyecto2
 
 # 1. Compilar el frontend React para produccion (genera public/build)
 npm run build
@@ -290,7 +290,7 @@ rm -f public/hot
 # 3. Descargar y optimizar las dependencias de PHP sin librerias de pruebas
 composer install --optimize-autoloader --no-dev
 
-# 4. Empaquetar vendor en un archivo ZIP (para subir 1 solo archivo de 8 MB)
+# 4. Empaquetar vendor en un archivo ZIP (solo si cambio composer.json / primera vez)
 python3 -c "import zipfile, os; z = zipfile.ZipFile('vendor.zip', 'w', zipfile.ZIP_DEFLATED); [z.write(os.path.join(root, file), os.path.relpath(os.path.join(root, file), '.')) for root, dirs, files in os.walk('vendor') for file in files]; z.close()"
 ```
 
@@ -318,21 +318,39 @@ python3 -c "import zipfile, os; z = zipfile.ZipFile('vendor.zip', 'w', zipfile.Z
   * `tests/` (Pruebas unitarias de desarrollo).
   * `storage/` (La estructura es regenerada automaticamente por `deploy_runner.php` con permisos `0777`).
 
-### Fase 3: Ejecucion de Despliegue en el Navegador
+### Fase 2B: Actualizacion Incremental por FileZilla (Servidor Tecnoweb del Ing. Evans)
 
-1. **Paso A: Descomprimir dependencias (Solo la primera vez):**
+Si la aplicacion ya estaba desplegada anteriormente y `vendor/` ya existe en `/home/grupo05sc/apps/proyecto2/vendor/`, **NO necesitas volver a subir `vendor.zip` ni `node_modules/`**. Solo debes subir y reemplazar lo siguiente por FileZilla:
+
+1. **En `/home/grupo05sc/apps/proyecto2/` (subir/reemplazar carpetas completas):**
+   * `app/` (incluye `Policies/LeadPolicy.php`, `Http/Middleware/SecurityHeadersMiddleware.php`, `Http/Middleware/VerifyWebhookToken.php`, `Http/Controllers/Api/ExternalEnrollmentController.php`, `Services/ExternalEnrollmentService.php`, y los controladores/servicios/requests actualizados)
+   * `bootstrap/app.php`
+   * `config/services.php`
+   * `database/migrations/` (contiene la nueva migracion de sincronizacion externa y backfill de bitacora)
+   * `public/build/` (carpeta completa recien compilada con `npm run build` — **verificar que NO exista `public/hot`**)
+   * `public/storage/comprobantes/.htaccess` (bloqueo directo en Apache para que los comprobantes pasen siempre por Laravel autenticado)
+   * `routes/` (`web.php` y `api.php`)
+   * `.env` (asegurar que incluya `CRM_WEBHOOK_TOKEN=<tu_token_secreto>`, `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, `CATALOG_API_URL` y `ENROLLMENT_API_URL` apuntando a Grupo 06 en Tecnoweb)
+
+2. **En `/home/grupo05sc/` (raiz de la cuenta):**
+   * `deploy_runner.php` (actualizado para proteger `~/proyecto2/storage/comprobantes` con `.htaccess` sin copiar archivos privados a public)
+
+> **Nota sobre produccion final (Servidor con SSH de Ing. Miriam):** Cuando se despliegue en el servidor universitario final con SSH, NO se debe subir `deploy_runner.php`; ahi los comandos se ejecutaran por SSH directamente (`git pull`, `composer install --no-dev`, `php artisan migrate --force`, `npm run build`, `php artisan optimize`).
+
+### Fase 3: Ejecucion de Despliegue en el Navegador (Tecnoweb)
+
+1. **Si es primera vez o cambiaron dependencias PHP (`vendor.zip`):**
    ```
    https://www.tecnoweb.org.bo/inf513/grupo05sc/deploy_runner.php?key=unexo2026&action=unzip&file=vendor.zip
    ```
-2. **Paso B: Despliegue completo con migraciones y seeders:**
+2. **Para actualizacion normal (corre `migrate --force`, limpia caches y sincroniza `public/build`):**
    ```
-   https://www.tecnoweb.org.bo/inf513/grupo05sc/deploy_runner.php?key=unexo2026&action=deploy&seed=1
+   https://www.tecnoweb.org.bo/inf513/grupo05sc/deploy_runner.php?key=unexo2026&action=deploy
    ```
-
-Tu aplicacion quedara activa y operativa en:
-```
-https://www.tecnoweb.org.bo/inf513/grupo05sc/proyecto2/
-```
+   *(Solo agrega `&seed=1` si la base de datos esta completamente vacia desde cero).*
+3. **Verificacion de rutas y endpoint para Grupo 06:**
+   - CRM web: `https://www.tecnoweb.org.bo/inf513/grupo05sc/proyecto2/`
+   - Endpoint receptor para Grupo 06: `POST https://www.tecnoweb.org.bo/inf513/grupo05sc/proyecto2/api/v1/matriculas-externas`
 
 ---
 
@@ -361,9 +379,14 @@ DB_PASSWORD=TU_CONTRASENA_ACTUAL
 * **`DB_HOST=127.0.0.1`**: Apunta al socket local del servidor VPS.
 
 ```ini
-# Integracion Externa con Grupo 6 (Catalogo y Matriculas)
-CATALOG_API_URL=https://proyecto-l1e0.onrender.com/api/v1/catalogo
-ENROLLMENT_API_URL=https://proyecto-l1e0.onrender.com/api/v1/matriculas
+# Integracion Externa con Grupo 6 (Catalogo y Matriculas en Tecnoweb)
+CATALOG_API_URL=https://www.tecnoweb.org.bo/inf513/grupo06sc/proyecto2/api/v1/catalogo
+ENROLLMENT_API_URL=https://www.tecnoweb.org.bo/inf513/grupo06sc/proyecto2/api/v1/matriculas
+CATALOG_API_TOKEN=
+ENROLLMENT_API_TOKEN=
+
+# Token secreto para autenticar el webhook entrante POST /api/v1/matriculas-externas
+CRM_WEBHOOK_TOKEN=CAMBIAR_POR_TOKEN_ALEATORIO_LARGO
 ```
 
 ---

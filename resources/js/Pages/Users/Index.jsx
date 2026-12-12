@@ -3,6 +3,7 @@ import { Head, useForm, router, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import Card from '@/Shared/Card';
 import Button from '@/Shared/Button';
+import Pagination from '@/Shared/Pagination';
 import {
   Users,
   UserPlus,
@@ -284,26 +285,14 @@ export default function UsersIndex({ usuarios, roles, filters }) {
         </div>
 
         {/* Paginación */}
-        {usuarios.links && usuarios.links.length > 3 && (
-          <div className="p-4 border-t border-[var(--border-color-light)] flex justify-between items-center text-xs text-[var(--text-muted)]">
-            <span>Total: {usuarios.total} usuarios</span>
-            <div className="flex gap-1">
-              {usuarios.links.map((link, idx) => (
-                <button
-                  key={idx}
-                  disabled={!link.url || link.active}
-                  onClick={() => router.get(link.url, {}, { preserveState: true })}
-                  dangerouslySetInnerHTML={{ __html: link.label }}
-                  className={`px-3 py-1 rounded border text-xs font-medium ${
-                    link.active
-                      ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)]'
-                      : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-                  } ${!link.url ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
-                />
-              ))}
-            </div>
-          </div>
-        )}
+        <Pagination
+          links={usuarios.links}
+          from={usuarios.from}
+          to={usuarios.to}
+          total={usuarios.total}
+          label="usuarios"
+          onNavigate={(url) => router.get(url, {}, { preserveState: true })}
+        />
       </Card>
 
       {/* Modal Crear / Editar Usuario */}

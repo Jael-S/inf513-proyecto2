@@ -5,6 +5,7 @@ import Card from '@/Shared/Card';
 import Button from '@/Shared/Button';
 import Modal from '@/Shared/Modal';
 import ConfirmModal from '@/Shared/ConfirmModal';
+import Pagination from '@/Shared/Pagination';
 import {
   Inbox,
   Search,
@@ -21,7 +22,13 @@ import {
   UserCheck
 } from 'lucide-react';
 
-export default function LeadsPool({ leads, filters, origenes = [], vendedores = [] }) {
+export default function LeadsPool({
+  leads,
+  filters,
+  origenes = [],
+  vendedores = [],
+  programasFiltro = [],
+}) {
   const { auth } = usePage().props;
   const user = auth?.user;
   const isAdmin = user?.rol?.nombre === 'Administrador';
@@ -30,6 +37,7 @@ export default function LeadsPool({ leads, filters, origenes = [], vendedores = 
 
   const [search, setSearch] = useState(filters?.search || '');
   const [originFilter, setOriginFilter] = useState(filters?.id_origen || '');
+  const [programaFilter, setProgramaFilter] = useState(filters?.programa_interes || '');
   const [selectedLeads, setSelectedLeads] = useState([]);
   
   // Modal de asignación manual
@@ -50,14 +58,24 @@ export default function LeadsPool({ leads, filters, origenes = [], vendedores = 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     router.get('/leads/bolsa-comun', {
-      search,
-      id_origen: originFilter,
+      search: search || undefined,
+      id_origen: originFilter || undefined,
+      programa_interes: programaFilter || undefined,
     }, { preserveState: true });
+  };
+
+  const applyPoolFilter = (nextPrograma, nextOrigin) => {
+    router.get('/leads/bolsa-comun', {
+      search: search || undefined,
+      id_origen: nextOrigin || undefined,
+      programa_interes: nextPrograma || undefined,
+    }, { preserveState: true, replace: true });
   };
 
   const handleClearFilters = () => {
     setSearch('');
     setOriginFilter('');
+    setProgramaFilter('');
     router.get('/leads/bolsa-comun');
   };
 
@@ -155,8 +173,8 @@ export default function LeadsPool({ leads, filters, origenes = [], vendedores = 
 
         {/* Barra de Filtros */}
         <Card compact>
-          <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
-            <div className="relative sm:col-span-2">
+          <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">
+            <div className="relative">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-secondary)]" />
               <input
                 type="text"
@@ -167,10 +185,34 @@ export default function LeadsPool({ leads, filters, origenes = [], vendedores = 
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div>
+              <select
+                value={programaFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setProgramaFilter(val);
+                  applyPoolFilter(val, originFilter);
+                }}
+                className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none focus:border-[#7aa5ff]"
+              >
+                <option value="">Todos los Programas / Módulos</option>
+                <option value="SIN_INTERES">Sin programa asignado</option>
+                {programasFiltro.map((p, idx) => (
+                  <option key={p.value ?? p.key ?? p.id ?? idx} value={p.value ?? p.key}>
+                    {p.label} ({p.total_leads})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
               <select
                 value={originFilter}
-                onChange={(e) => setOriginFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setOriginFilter(val);
+                  applyPoolFilter(programaFilter, val);
+                }}
                 className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-color-dark)] rounded-[var(--radius-sm)] focus:outline-none"
               >
                 <option value="">Todos los Orígenes</option>
@@ -180,15 +222,19 @@ export default function LeadsPool({ leads, filters, origenes = [], vendedores = 
                   </option>
                 ))}
               </select>
+            </div>
 
-              <Button type="submit" variant="primary" className="text-sm py-2">
-                <Filter size={15} />
+            <div className="flex items-center gap-2">
+              <Button type="submit" variant="primary" className="flex-1 text-sm py-2">
+                <Filter size={15} className="mr-1.5" />
+                Filtrar
               </Button>
 
-              {(search || originFilter) && (
+              {(search || originFilter || programaFilter) && (
                 <button
                   type="button"
                   onClick={handleClearFilters}
+                  title="Limpiar filtros"
                   className="p-2 text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-[var(--radius-sm)]"
                 >
                   <X size={18} />
@@ -197,6 +243,22 @@ export default function LeadsPool({ leads, filters, origenes = [], vendedores = 
             </div>
           </form>
         </Card>
+
+        {/* Total filtrado cuando hay filtro de programa activo */}
+        {(programaFilter || filters?.programa_interes) && (
+          <div className="flex items-center justify-between px-4 py-2.5 bg-blue-50/80 border border-blue-200 rounded-[var(--radius-md)] text-xs text-blue-800">
+            <span className="font-semibold">
+              {leads.total || 0} prospecto(s) encontrado(s) con el filtro aplicado
+            </span>
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="text-blue-700 hover:underline font-medium cursor-pointer"
+            >
+              Limpiar filtros
+            </button>
+          </div>
+        )}
 
         {/* Tabla de Bolsa Común */}
         <Card className="p-0 overflow-hidden">
@@ -222,6 +284,7 @@ export default function LeadsPool({ leads, filters, origenes = [], vendedores = 
                   )}
                   <th className="px-6 py-3.5">Prospecto</th>
                   <th className="px-6 py-3.5">Contacto</th>
+                  <th className="px-6 py-3.5">Programa / Módulo</th>
                   <th className="px-6 py-3.5">Origen</th>
                   <th className="px-6 py-3.5">Fecha Ingreso</th>
                   <th className="px-6 py-3.5 text-right">Acciones</th>
@@ -275,6 +338,27 @@ export default function LeadsPool({ leads, filters, origenes = [], vendedores = 
                           )}
                         </td>
 
+                        {/* Programa / Módulo */}
+                        <td className="px-6 py-4">
+                          {lead.intereses && lead.intereses.length > 0 ? (
+                            <div className="flex flex-wrap gap-1 max-w-[240px]">
+                              {lead.intereses.map((interes, idx) => (
+                                <span
+                                  key={interes.id_interes || idx}
+                                  className="inline-block px-2 py-0.5 text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-[var(--radius-sm)] truncate max-w-[220px]"
+                                  title={interes.nombre_snapshot || interes.nombre_curso}
+                                >
+                                  {interes.nombre_snapshot || interes.nombre_curso}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-[var(--text-muted)] italic">
+                              Sin interés registrado
+                            </span>
+                          )}
+                        </td>
+
                         {/* Origen */}
                         <td className="px-6 py-4">
                           <span className="inline-block px-2.5 py-1 text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-[var(--radius-sm)] border border-slate-200 dark:border-slate-700">
@@ -319,7 +403,7 @@ export default function LeadsPool({ leads, filters, origenes = [], vendedores = 
                   })
                 ) : (
                   <tr>
-                    <td colSpan={isAdmin ? 6 : 5} className="px-6 py-12 text-center text-sm text-[var(--text-muted)]">
+                    <td colSpan={isAdmin ? 7 : 6} className="px-6 py-12 text-center text-sm text-[var(--text-muted)]">
                       <Inbox size={40} className="mx-auto mb-2 text-gray-300" />
                       <p className="font-semibold text-[var(--text-heading)]">No hay prospectos en la Bolsa Común</p>
                       <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -333,29 +417,13 @@ export default function LeadsPool({ leads, filters, origenes = [], vendedores = 
           </div>
 
           {/* Paginación */}
-          {leads.links && leads.links.length > 3 && (
-            <div className="px-6 py-4 border-t border-[var(--border-color-light)] flex items-center justify-between">
-              <span className="text-xs text-[var(--text-muted)]">
-                Mostrando {leads.from || 0} a {leads.to || 0} de {leads.total} en bolsa
-              </span>
-              <div className="flex gap-1">
-                {leads.links.map((link, idx) => (
-                  <Link
-                    key={idx}
-                    href={link.url || '#'}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-[var(--radius-sm)] transition ${
-                      link.active
-                        ? 'bg-[var(--color-primary)] text-white'
-                        : link.url
-                        ? 'bg-white text-[var(--text-main)] border border-[var(--border-color-dark)] hover:bg-gray-50'
-                        : 'text-gray-300 pointer-events-none'
-                    }`}
-                    dangerouslySetInnerHTML={{ __html: link.label }}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
+          <Pagination
+            links={leads.links}
+            from={leads.from}
+            to={leads.to}
+            total={leads.total}
+            label="en bolsa"
+          />
         </Card>
 
         {/* Modal de Asignación Manual */}

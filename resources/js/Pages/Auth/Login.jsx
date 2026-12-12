@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useForm, Head, Link } from '@inertiajs/react';
-import { GraduationCap, Lock, Mail, Eye, EyeOff, ShieldCheck, UserCheck, Briefcase } from 'lucide-react';
+import { Lock, Mail, Eye, EyeOff } from 'lucide-react';
 import Button from '@/Shared/Button';
 import { asset, toUrl } from '@/utils/asset';
 
@@ -16,14 +16,6 @@ export default function Login() {
   const handleSubmit = (e) => {
     e.preventDefault();
     post(toUrl('/login'));
-  };
-
-  const fillQuickRole = (email, pass) => {
-    setData({
-      ...data,
-      correo: email,
-      password: pass,
-    });
   };
 
   return (
@@ -138,39 +130,6 @@ export default function Login() {
             {processing ? 'Iniciando sesión...' : 'Entrar al CRM'}
           </Button>
         </form>
-
-        {/* Acceso Rápido para Defensa / Pruebas */}
-        <div className="bg-[var(--bg-sidebar)] p-4 border-t border-[var(--border-color-light)]">
-          <p className="text-xs font-bold text-center text-[var(--text-muted)] uppercase tracking-wider mb-2.5">
-            Cuentas Demo
-          </p>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => fillQuickRole('admin@crm.bo', 'password123')}
-              className="px-2 py-1.5 bg-white border border-[var(--border-color-light)] hover:border-[var(--brand-primary)] rounded text-xs font-semibold text-[var(--text-heading)] flex flex-col items-center justify-center gap-1 hover:bg-blue-50/50 transition cursor-pointer"
-            >
-              <ShieldCheck size={16} className="text-[var(--brand-primary)]" />
-              <span>Admin</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fillQuickRole('coordinador@crm.bo', 'password123')}
-              className="px-2 py-1.5 bg-white border border-[var(--border-color-light)] hover:border-purple-600 rounded text-xs font-semibold text-[var(--text-heading)] flex flex-col items-center justify-center gap-1 hover:bg-purple-50/50 transition cursor-pointer"
-            >
-              <UserCheck size={16} className="text-purple-600" />
-              <span>Coord</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fillQuickRole('vendedor1@crm.bo', 'password123')}
-              className="px-2 py-1.5 bg-white border border-[var(--border-color-light)] hover:border-emerald-600 rounded text-xs font-semibold text-[var(--text-heading)] flex flex-col items-center justify-center gap-1 hover:bg-emerald-50/50 transition cursor-pointer"
-            >
-              <Briefcase size={16} className="text-emerald-600" />
-              <span>Vendedor</span>
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

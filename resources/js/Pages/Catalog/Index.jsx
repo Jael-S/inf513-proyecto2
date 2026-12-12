@@ -65,10 +65,17 @@ export default function CatalogIndex({ catalogo }) {
               {isRefreshing ? 'Consultando API...' : 'Sincronizar ahora'}
             </button>
 
-            <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 py-1.5 rounded-lg text-xs font-semibold self-start sm:self-auto">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>API Proyecto 2 Conectada</span>
-            </div>
+            {catalogo?.conexion_exitosa ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Conectada Grupo 06</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
+                <span className="w-2 h-2 rounded-full bg-red-500" />
+                <span>Error</span>
+              </span>
+            )}
           </div>
         </div>
 
@@ -144,10 +151,19 @@ function ProgramasTab({ programas, expandedProgram, setExpandedProgram, formatPr
             className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs hover:shadow-md transition"
           >
             {/* Cabecera Estilo Grupo 6 */}
-            <div className="h-20 bg-gradient-to-r from-[#071828] via-[#0a2540] to-blue-900 relative overflow-hidden flex items-end p-5">
+            <div className="h-20 bg-gradient-to-r from-[#071828] via-[#0a2540] to-blue-900 relative overflow-hidden flex items-end justify-between p-5">
               <span className="text-xs uppercase font-extrabold tracking-wider text-cyan-300">
                 PROGRAMA ACADÉMICO · {programa.codigo || 'PRG'}
               </span>
+              {programa.es_mock ? (
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/30">
+                  Mock
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  En vivo
+                </span>
+              )}
             </div>
 
             <div className="p-6 space-y-4">
@@ -271,10 +287,19 @@ function ModulosTab({ modulos, formatPrice }) {
             className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs hover:shadow-md transition flex flex-col justify-between"
           >
             {/* Banner Geometrico / Gradiente estilo Grupo 6 */}
-            <div className="h-20 bg-gradient-to-r from-[#071828] via-[#0a2540] to-blue-900 p-5 flex items-end">
+            <div className="h-20 bg-gradient-to-r from-[#071828] via-[#0a2540] to-blue-900 p-5 flex items-end justify-between">
               <span className="text-xs uppercase font-extrabold tracking-wider text-cyan-300">
                 MÓDULO · {modulo.codigo || 'MOD'} · {modulo.horas || 0} H
               </span>
+              {modulo.es_mock ? (
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/30">
+                  Mock
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  En vivo
+                </span>
+              )}
             </div>
 
             <div className="p-6 flex-1 flex flex-col justify-between space-y-4">

@@ -7,14 +7,17 @@ use App\Http\Requests\UpdateLeadRequest;
 use App\Models\EtapaPipeline;
 use App\Models\Lead;
 use App\Models\LeadInteres;
+use App\Models\MotivoPerdida;
 use App\Models\OrigenLead;
 use App\Models\Profesion;
 use App\Models\Descuento;
 use App\Models\Usuario;
 use App\Services\LeadService;
 use App\Services\CatalogService;
+use App\Services\PipelineService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -31,19 +34,13 @@ class LeadController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $filters = $request->only(['search', 'id_etapa', 'id_origen', 'id_vendedor']);
+        $filters = $request->only(['search', 'id_etapa', 'id_origen', 'id_vendedor', 'programa_interes']);
 
         $leads = $this->leadService->listar($user, $filters);
         $origenes = OrigenLead::orderBy('nombre')->get();
         $etapas = EtapaPipeline::orderBy('orden')->get();
-        
-        $vendedores = [];
-        if ($user->isAdmin() || $user->isCoordinador()) {
-            $vendedores = Usuario::where('activo', true)
-                ->whereHas('rol', fn ($q) => $q->where('nombre', 'Vendedor'))
-                ->orderBy('nombre_completo')
-                ->get(['id_usuario', 'nombre_completo']);
-        }
+        $vendedores = $this->obtenerVendedoresActivos($user);
+        $programasFiltro = $this->leadService->obtenerOpcionesProgramasInteres($user);
 
         return Inertia::render('Leads/Index', [
             'leads' => $leads,
@@ -51,6 +48,7 @@ class LeadController extends Controller
             'origenes' => $origenes,
             'etapas' => $etapas,
             'vendedores' => $vendedores,
+            'programasFiltro' => $programasFiltro,
         ]);
     }
 
@@ -93,6 +91,8 @@ class LeadController extends Controller
     {
         $lead = $this->leadService->obtenerPorId($id);
         $user = $request->user();
+
+        Gate::authorize('view', $lead);
 
         // Control de alcance para vendedores
         if ($user->isVendedor() && $lead->id_vendedor !== $user->id_usuario && !$lead->esBolsaComun()) {
@@ -185,6 +185,8 @@ class LeadController extends Controller
         $lead = $this->leadService->obtenerPorId($id);
         $user = $request->user();
 
+        Gate::authorize('update', $lead);
+
         if ($user->isVendedor() && $lead->id_vendedor !== $user->id_usuario) {
             abort(403, 'No tiene autorización para modificar este prospecto.');
         }
@@ -211,6 +213,8 @@ class LeadController extends Controller
         $lead = $this->leadService->obtenerPorId($id);
         $user = $request->user();
 
+        Gate::authorize('update', $lead);
+
         if ($user->isVendedor() && $lead->id_vendedor !== $user->id_usuario) {
             abort(403, 'No tiene autorización para modificar este prospecto.');
         }
@@ -226,10 +230,11 @@ class LeadController extends Controller
      */
     public function pool(Request $request): Response
     {
-        $filters = $request->only(['search', 'id_origen']);
+        $filters = $request->only(['search', 'id_origen', 'programa_interes']);
         $leads = $this->leadService->listarBolsaComun($filters);
         $origenes = OrigenLead::orderBy('nombre')->get();
-        
+        $programasFiltro = $this->leadService->obtenerOpcionesProgramasInteres($request->user(), true);
+
         $vendedores = Usuario::where('activo', true)
             ->whereHas('rol', fn ($q) => $q->where('nombre', 'Vendedor'))
             ->orderBy('nombre_completo')
@@ -240,7 +245,100 @@ class LeadController extends Controller
             'filters' => $filters,
             'origenes' => $origenes,
             'vendedores' => $vendedores,
+            'programasFiltro' => $programasFiltro,
         ]);
+    }
+
+    /**
+     * Vista de Alumnos Convertidos (etapa 5).
+     */
+    public function convertidos(Request $request): Response
+    {
+        $user = $request->user();
+        $filters = $request->only(['search', 'programa_interes', 'id_vendedor', 'id_origen', 'fecha_desde', 'fecha_hasta']);
+
+        $leads = $this->leadService->listarConvertidos($user, $filters);
+        $programasFiltro = $this->leadService->obtenerOpcionesProgramasInteres($user, false, 5);
+        $vendedores = $this->obtenerVendedoresActivos($user);
+        $origenes = OrigenLead::orderBy('nombre')->get();
+
+        return Inertia::render('Leads/Convertidos', [
+            'leads' => $leads,
+            'filters' => $filters,
+            'programasFiltro' => $programasFiltro,
+            'vendedores' => $vendedores,
+            'origenes' => $origenes,
+        ]);
+    }
+
+    /**
+     * Vista de Prospectos Perdidos (etapa 6).
+     */
+    public function perdidos(Request $request): Response
+    {
+        $user = $request->user();
+        $filters = $request->only(['search', 'id_motivo_perdida', 'programa_interes', 'id_vendedor', 'fecha_desde', 'fecha_hasta']);
+
+        $leads = $this->leadService->listarPerdidos($user, $filters);
+        $motivosPerdida = MotivoPerdida::orderBy('nombre')->get();
+        $programasFiltro = $this->leadService->obtenerOpcionesProgramasInteres($user, false, 6);
+        $vendedores = $this->obtenerVendedoresActivos($user);
+
+        return Inertia::render('Leads/Perdidos', [
+            'leads' => $leads,
+            'filters' => $filters,
+            'motivosPerdida' => $motivosPerdida,
+            'programasFiltro' => $programasFiltro,
+            'vendedores' => $vendedores,
+        ]);
+    }
+
+    /**
+     * Reactivar un prospecto perdido hacia una etapa activa (exclusivo Administrador).
+     */
+    public function reactivar(Request $request, int $id): RedirectResponse
+    {
+        $lead = Lead::findOrFail($id);
+        $user = $request->user();
+
+        if (!$user || !$user->isAdmin()) {
+            abort(403, 'Solo el Administrador puede reactivar un prospecto perdido.');
+        }
+
+        Gate::authorize('reactivate', $lead);
+
+        $validated = $request->validate([
+            'id_etapa' => 'nullable|integer|in:1,2,3',
+            'nota' => 'nullable|string|max:300',
+        ]);
+
+        $etapaDestino = isset($validated['id_etapa'])
+            ? (int) $validated['id_etapa']
+            : (empty($lead->id_vendedor) ? 1 : 2);
+
+        app(PipelineService::class)->reactivarPerdido(
+            $lead,
+            $user,
+            $etapaDestino,
+            $validated['nota'] ?? null
+        );
+
+        return redirect()->back()->with('success', 'Prospecto reactivado correctamente.');
+    }
+
+    /**
+     * Obtiene el listado de vendedores activos cuando el rol puede filtrar por asesor.
+     */
+    protected function obtenerVendedoresActivos(Usuario $user): array|\Illuminate\Database\Eloquent\Collection
+    {
+        if (!$user->isAdmin() && !$user->isCoordinador()) {
+            return [];
+        }
+
+        return Usuario::where('activo', true)
+            ->whereHas('rol', fn ($q) => $q->where('nombre', 'Vendedor'))
+            ->orderBy('nombre_completo')
+            ->get(['id_usuario', 'nombre_completo']);
     }
 
     /**
@@ -319,7 +417,14 @@ class LeadController extends Controller
                 'nombre' => 'Catálogo de Bajas (Motivos de Pérdida)',
                 'categoria' => 'Motivos de Pérdida',
                 'keywords' => ['bajas', 'perdidas', 'descalificados', 'motivos', 'perdido'],
-                'url' => '/pipeline?etapa=6',
+                'url' => '/leads/perdidos',
+                'roles' => ['Administrador', 'Coordinador', 'Vendedor'],
+            ],
+            [
+                'nombre' => 'Alumnos Convertidos',
+                'categoria' => 'Embudo Kanban',
+                'keywords' => ['alumnos', 'convertidos', 'matriculados', 'estudiantes'],
+                'url' => '/alumnos',
                 'roles' => ['Administrador', 'Coordinador', 'Vendedor'],
             ],
             [

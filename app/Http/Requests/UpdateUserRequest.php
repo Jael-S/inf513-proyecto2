@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class UpdateUserRequest extends FormRequest
 {
@@ -20,7 +21,7 @@ class UpdateUserRequest extends FormRequest
             'nombre_completo' => ['required', 'string', 'max:120'],
             'correo' => ['required', 'string', 'email', 'max:120', Rule::unique('usuarios', 'correo')->ignore($userId, 'id_usuario')],
             'id_rol' => ['required', 'integer', 'exists:roles,id_rol'],
-            'password' => ['nullable', 'string', 'min:6'],
+            'password' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
             'participa_round_robin' => ['nullable', 'boolean'],
             'activo' => ['nullable', 'boolean'],
         ];
@@ -35,7 +36,7 @@ class UpdateUserRequest extends FormRequest
             'correo.unique' => 'Este correo ya pertenece a otro usuario.',
             'id_rol.required' => 'Debe seleccionar un rol para el usuario.',
             'id_rol.exists' => 'El rol seleccionado no es válido.',
-            'password.min' => 'La contraseña debe tener al menos 6 caracteres.',
+            'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
         ];
     }
 }

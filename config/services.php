@@ -35,9 +35,15 @@ return [
         ],
     ],
     'catalog_api' => [
-        'url' => env('CATALOG_API_URL', 'https://proyecto-l1e0.onrender.com/api/v1/catalogo'),
+        'url' => env('CATALOG_API_URL', 'https://www.tecnoweb.org.bo/inf513/grupo06sc/proyecto2/api/v1/catalogo'),
+        'token' => env('CATALOG_API_TOKEN'),
     ],
     'enrollment_api' => [
-        'url' => env('ENROLLMENT_API_URL', 'https://proyecto-l1e0.onrender.com/api/v1/matriculas'),
+        'url' => env('ENROLLMENT_API_URL', 'https://www.tecnoweb.org.bo/inf513/grupo06sc/proyecto2/api/v1/matriculas'),
+        'token' => env('ENROLLMENT_API_TOKEN'),
+    ],
+    'crm_webhook' => [
+        'require_token' => filter_var(env('CRM_WEBHOOK_REQUIERE_TOKEN', false), FILTER_VALIDATE_BOOLEAN),
+        'token' => env('CRM_WEBHOOK_TOKEN'),
     ],
 ];

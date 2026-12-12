@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(\App\Http\Middleware\SecurityHeadersMiddleware::class);
+
         $middleware->web(append: [
             \App\Http\Middleware\TelemetriaAccionesMiddleware::class,
             \App\Http\Middleware\ContadorVisitas::class,
@@ -22,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'checkRole' => \App\Http\Middleware\CheckRole::class,
+            'webhook.token' => \App\Http\Middleware\VerifyWebhookToken::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

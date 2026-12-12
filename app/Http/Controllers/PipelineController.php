@@ -9,6 +9,7 @@ use App\Models\Usuario;
 use App\Services\PipelineService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -25,10 +26,11 @@ class PipelineController extends Controller
     public function board(Request $request): Response
     {
         $user = $request->user();
-        $filtros = $request->only(['search', 'id_vendedor']);
+        $filtros = $request->only(['search', 'id_vendedor', 'programa_interes']);
 
         $tablero = $this->pipelineService->obtenerTablero($user, $filtros);
         $motivosPerdida = MotivoPerdida::orderBy('nombre')->get();
+        $programasFiltro = app(\App\Services\LeadService::class)->obtenerOpcionesProgramasInteres($user);
 
         $vendedores = [];
         if ($user->isAdmin() || $user->isCoordinador()) {
@@ -43,6 +45,7 @@ class PipelineController extends Controller
             'totalLeads' => $tablero['total_leads'],
             'motivosPerdida' => $motivosPerdida,
             'vendedores' => $vendedores,
+            'programasFiltro' => $programasFiltro,
             'filters' => $filtros,
             'catalogo' => $this->catalogService->getCatalogCompleto(),
         ]);
@@ -55,6 +58,8 @@ class PipelineController extends Controller
     {
         $lead = Lead::findOrFail($id);
         $user = $request->user();
+
+        Gate::authorize('changeStage', $lead);
 
         // Control de permisos para Vendedor: solo puede mover sus propios leads
         if ($user->isVendedor() && $lead->id_vendedor !== $user->id_usuario) {

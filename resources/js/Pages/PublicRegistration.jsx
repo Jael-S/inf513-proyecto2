@@ -13,7 +13,7 @@ import {
   BookOpen
 } from 'lucide-react';
 
-export default function PublicRegistration({ programas = [], modulos = [], profesiones = [] }) {
+export default function PublicRegistration({ programas = [], modulos = [], catalogo_info = {}, profesiones = [] }) {
   const { flash, errors } = usePage().props;
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
 
