@@ -772,6 +772,27 @@ try {
     $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
     $kernel->bootstrap();
     out("OK: Nucleo de Laravel inicializado correctamente.");
+
+    // Validar que APP_KEY sea una clave AES-256-CBC valida (32 bytes en base64); si es invalida/placeholder, diagnosticar o regenerar
+    $rawKey = (string) config('app.key', '');
+    $decodedKey = str_starts_with($rawKey, 'base64:') ? base64_decode(substr($rawKey, 7), true) : $rawKey;
+    $keyLen = is_string($decodedKey) ? strlen($decodedKey) : 0;
+    out("INFO APP_KEY: prefixo=" . ($rawKey !== '' ? substr($rawKey, 0, 11) . '...' : '(vacio)') . " | bytes_decodificados={$keyLen}");
+
+    try {
+        $app->make('encrypter');
+        out("OK: Encrypter AES-256-CBC verificado correctamente.");
+    } catch (\Throwable $encEx) {
+        out("ALERTA CRITICA APP_KEY: " . $encEx->getMessage());
+        if (is_writable($envPath)) {
+            out("INFO: Intentando regenerar APP_KEY automaticamente en {$envPath}...");
+            Illuminate\Support\Facades\Artisan::call('key:generate', ['--force' => true]);
+            out(trim(Illuminate\Support\Facades\Artisan::output()));
+        } else {
+            out("ACCION REQUERIDA EN FILEZILLA: {$envPath} no es escribible por PHP/apache o no se sobrescribio.");
+            out("Borra {$envPath} en FileZilla y vuelve a subir tu .env corregido (sin modificar la longitud de APP_KEY).");
+        }
+    }
 } catch (\Throwable $e) {
     out("ERROR AL INICIALIZAR LARAVEL: " . $e->getMessage());
     out("En: " . $e->getFile() . " linea " . $e->getLine());

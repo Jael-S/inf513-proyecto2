@@ -25,6 +25,7 @@ class CatalogController extends Controller
     {
         if ($request->boolean('refresh') || $request->has('refresh')) {
             Cache::forget('catalogo_externo_data');
+            Cache::forget('catalogo_api_backoff');
         }
 
         $catalogo = $this->catalogService->getCatalogCompleto();

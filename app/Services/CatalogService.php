@@ -22,18 +22,26 @@ class CatalogService
      */
     public function getCatalogCompleto(): array
     {
+        $backoffError = Cache::get('catalogo_api_backoff');
+        if (is_string($backoffError)) {
+            return $this->getMockData($backoffError);
+        }
+
         $lastError = null;
 
         try {
             $data = $this->fetchRawCatalog($lastError);
 
             if ($data && (!empty($data['programas']) || !empty($data['modulos_sueltos']))) {
+                Cache::forget('catalogo_api_backoff');
                 return $this->procesarDatosEnVivo($data);
             }
         } catch (\Throwable $e) {
             $lastError = $e->getMessage();
             Log::warning("[CATALOGO] Excepción al consultar API externa del Proyecto 2 ({$this->baseUrl}): {$lastError}");
         }
+
+        Cache::put('catalogo_api_backoff', $lastError ?: 'API externa no disponible', now()->addSeconds(30));
 
         // Si la conexión falló, retornar explícitamente los 2 Mocks de contingencia
         return $this->getMockData($lastError);
